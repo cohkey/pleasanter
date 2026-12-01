@@ -1,7 +1,7 @@
 # 通知エンジン設計書・仕様書
 
-更新日：2026/11/10
-対象：`notification/sk-realtime-notification.js`、通知ID混在修正後＋IN / NOT_IN追加版
+更新日：2026/11/30
+対象：`notification/sk-realtime-notification.js`、通知対象3区分・送信モード・本文の項目参照対応版
 
 ## 1. 目的と対象範囲
 
@@ -200,8 +200,9 @@ FROM_TO / IN / NOT_INについては、候補ルールに所属する比較値�
 | 店所コード | 更新後のmodel.ClassD |
 | ステータス | model.ClassB |
 | 電圧 | model.ClassF |
+| URL | 実行リクエストのオリジン＋ApplicationPath＋更新対象レコードの編集パス |
 
-件名と本文は通知ルールのDescriptionB / Cを使う。未知のプレースホルダーは例外。PRODUCTIONではType=1、Address / CcAddress / BccAddress、Title、Bodyを設定する。Sendがtrueなら成功、falseなら失敗のメッセージを出す。
+件名と本文は通知ルールのDescriptionB / Cを使う。未知の波括弧プレースホルダーは例外。本文の角括弧は下記仕様で処理する。PRODUCTIONではType=1、Address / CcAddress / BccAddress、Title、Bodyを設定する。Sendがtrueなら成功、falseなら失敗のメッセージを出す。
 
 複数のルールが成立すれば各ルールで処理し、PRODUCTIONなら複数通になり得る。再実行時の二重送信防止・再送機能・キューは実装していない。
 
@@ -239,3 +240,15 @@ FROM_TO / IN / NOT_INについては、候補ルールに所属する比較値�
 ## 14. 送信モードとメッセージ
 
 モードの定数参照はgetNotificationSendModeに集約。条件・宛先・件名本文の生成を終えたルールだけ、店所連動は「店所に紐づく〜」、固定組織は対象テーブルClassBの表示名で受付／送信結果を表示する。複数対象は名前を列挙し、不明な表示名は保存コードと推測せず一般表現にする。今回の既定表示は1行で、追加CSSなし。改行データの保持は確認したが、ブラウザでの2行表示は未検証。[詳細・確認手順](../SEND-MODES.md)を参照。
+
+## 本文の表示名参照とURL
+
+- 本文（DescriptionC）の`[表示名]`は、`items.GetSite(context.SiteId)`のSiteSettings.ColumnsからLabelTextを完全一致で検索し、ColumnNameで更新後のmodelを参照する。対応表を別管理しない。画面のCSやCSSだけで変更したラベルではなく、テーブル設定の表示名を使う。
+- 同じ表示名が複数ある場合は、本文で参照されたときだけ設定エラー。該当項目のない角括弧は文字列のまま残す。未参照の重複項目で既存通知を止めない。
+- 通常項目はモデル値の文字列表現。空は空文字、0・falseは保持する。日付の独自整形や数値の単位追加、添付ファイルの本文展開は今回の対象外。
+- ChoicesTextが静的選択肢なら表示名（第2要素、省略時は保存値）へ変換し、既定形式のエスケープカンマを扱う。未登録の静的選択値は保存値を維持する。
+- JSON形式のリンク選択肢と旧形式`[[サイトID]]`は、リンク先レコードをitems.Getで参照し、指定先サイト・対象IDを再確認してTitleを使う。複数サイトと複数選択にも対応。リンク先が削除済み・参照不能・不一致ならエラー。検索用SearchFormatの再現は追加しない。
+- 標準のUsers / Depts / Groups選択肢は標準Getの名称を使う。複数選択は「, 」で結合する。
+- 同じ本文内で繰り返す項目は一度取得する。元テンプレートを一度だけ置換し、埋め込んだ値を再解釈しない。条件の再評価は行わない。
+- `{URL}`は件名・本文で利用可能。ResultId、IssueId、レコードを指すcontext.Idの順に対象IDを特定し、`context.AbsoluteUri`からオリジン、`context.ApplicationPath`からアプリ配下のパスを得て`items/ID/edit`を組み立てる。サイトIDをレコードIDに流用しない。必要情報がなければエラー。記載がなければURL生成は行わない。
+- 条件判定・宛先取得・送信モードは変更しない。本文生成で例外になったルールは、TESTでも成功メッセージを出さず、PRODUCTIONでも送信しない。

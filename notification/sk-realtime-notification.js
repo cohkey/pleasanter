@@ -1,5 +1,7 @@
 /**
  * 変更履歴
+ * 2026/11/30
+ * ・本文の[表示名]を更新後の項目値へ、{URL}を対象レコードURLへ置換
  * 2026/11/10
  * ・固定組織の許可4コードを登録し、店所連動の宛先名に「店所に紐づく」を付加
  * ・TEST／PRODUCTION送信モードと通知対象の表示名を使う受付・送信結果メッセージを追加
@@ -740,19 +742,102 @@ function createNotificationRecipients(rule, tenshoCode, notificationTargets) {
 }
 
 /**
- * 件名・本文に含まれるプレースホルダーを置換する。
+ * 更新API等のリクエストURLを流用せず、アプリ配下のレコード編集URLを作る。
  */
-function renderNotificationTemplate(template, templateValues) {
-    return String(template ?? "").replace(
-        /\{([^{}]+)\}/g,
-        (match, key) => {
-            if (!Object.prototype.hasOwnProperty.call(templateValues, key)) {
-                throw new Error(`未定義の置換項目: ${key}`);
-            }
+function getNotificationRecordUrl() {
+    const contextRecordId = String(context.Id) !== String(context.SiteId) ? context.Id : "";
+    const recordId = String(model.ResultId || model.IssueId || contextRecordId || "");
+    const origin = String(context.AbsoluteUri ?? "").match(/^(https?:\/\/[^/?#]+)/i)?.[1];
+    if (!/^\d+$/.test(recordId) || /^0+$/.test(recordId) || !origin) {
+        throw new Error("通知用のレコードURLを取得できません");
+    }
+    const applicationPath = String(context.ApplicationPath || "/").replace(/\/?$/, "/");
+    return `${origin}${applicationPath}items/${recordId}/edit`;
+}
 
-            return templateValues[key];
+/**
+ * 選択項目は保存コードではなく表示名にする。リンク先は参照権限と所属サイトも確認する。
+ */
+function getNotificationFieldText(column) {
+    const rawValue = model[column.ColumnName];
+    if (rawValue === null || rawValue === undefined || rawValue === "") return "";
+    const choices = String(column.ChoicesText ?? "").trim();
+    if (!choices) return String(rawValue);
+
+    const values = column.MultipleSelections === true ? JSON.parse(String(rawValue)) : [rawValue];
+    if (!Array.isArray(values)) throw new Error(`複数選択の値が不正です: ${column.LabelText}`);
+
+    if (["[[Users]]", "[[Depts]]", "[[Groups]]"].includes(choices)) {
+        const source = choices === "[[Users]]" ? users : choices === "[[Depts]]" ? depts : groups;
+        const nameField = { "[[Users]]": "Name", "[[Depts]]": "DeptName", "[[Groups]]": "GroupName" }[choices];
+        return values.map(value => {
+            if (String(value) === "0") return "";
+            const record = source.Get(Number(value));
+            if (!record) throw new Error(`通知本文の表示値を取得できません: ${column.LabelText}`);
+            return String(record[nameField] ?? "");
+        }).filter(Boolean).join(", ");
+    }
+
+    if (choices.startsWith("[")) {
+        const legacyLink = choices.match(/^\[\[(\d+)(?:,[^\]]*)?\]\]$/);
+        const links = legacyLink ? [{ SiteId: legacyLink[1] }] : JSON.parse(choices);
+        if (!Array.isArray(links) || !links.length || links.some(link => !/^\d+$/.test(String(link.SiteId)))) {
+            throw new Error(`リンクの設定が不正です: ${column.LabelText}`);
         }
-    );
+        const siteIds = links.map(link => String(link.SiteId));
+        return values.map(value => {
+            const id = String(value);
+            if (!/^\d+$/.test(id) || /^0+$/.test(id)) {
+                throw new Error(`リンクの値が不正です: ${column.LabelText}`);
+            }
+            const record = Array.from(items.Get(id)).find(record =>
+                String(record.ResultId || record.IssueId) === id && siteIds.includes(String(record.SiteId))
+            );
+            if (!record) throw new Error(`リンク先を取得できません: ${column.LabelText}`);
+            return String(record.Title ?? "");
+        }).join(", ");
+    }
+
+    const labels = new Map();
+    for (const line of choices.split(/\r\n|\n|\r/)) {
+        const parts = line.split(/(?<!\\),/).map(value => value.replace(/\\,/g, ","));
+        if (!labels.has(parts[0])) labels.set(parts[0], parts[1] || parts[0]);
+    }
+    return values.map(value => labels.get(String(value)) ?? String(value)).join(", ");
+}
+
+/**
+ * 表示名と物理名の対応はメインテーブルから読む。存在しない括弧書きは本文に残す。
+ */
+function getNotificationBodyFields(template) {
+    const labels = [...new Set((String(template ?? "").match(/\[[^\[\]{}\r\n]+\]/g) || [])
+        .map(token => token.slice(1, -1)))];
+    const values = new Map();
+    if (!labels.length) return values;
+
+    const site = Array.from(items.GetSite(context.SiteId))[0];
+    if (!site?.SiteSettings?.Columns) throw new Error("メインテーブルの項目設定を取得できません");
+    const columns = Array.from(site.SiteSettings.Columns);
+    for (const label of labels) {
+        const matching = columns.filter(column => column.LabelText === label);
+        if (matching.length > 1) throw new Error(`通知本文の項目表示名が重複しています: ${label}`);
+        if (matching.length === 1) values.set(label, getNotificationFieldText(matching[0]));
+    }
+    return values;
+}
+
+/**
+ * 元のテンプレートを一度だけ走査し、埋め込んだ項目値を再解釈しない。
+ */
+function renderNotificationTemplate(template, templateValues, bodyFields) {
+    const pattern = bodyFields ? /\{([^{}]+)\}|\[([^\[\]{}\r\n]+)\]/g : /\{([^{}]+)\}/g;
+    return String(template ?? "").replace(pattern, (match, key, label) => {
+        if (bodyFields && label !== undefined) return bodyFields.has(label) ? bodyFields.get(label) : match;
+        if (!Object.prototype.hasOwnProperty.call(templateValues, key)) {
+            throw new Error(`未定義の置換項目: ${key}`);
+        }
+        return templateValues[key];
+    });
 }
 
 /**
@@ -765,10 +850,13 @@ function createNotificationMessage(rule, tenshoCode) {
         "ステータス": String(model.ClassB ?? ""),
         "電圧": String(model.ClassF ?? "")
     };
-
+    if ([rule.DescriptionB, rule.DescriptionC].some(template => /\{URL\}/.test(String(template ?? "")))) {
+        templateValues.URL = getNotificationRecordUrl();
+    }
+    const bodyFields = getNotificationBodyFields(rule.DescriptionC);
     return {
         subject: renderNotificationTemplate(rule.DescriptionB, templateValues),
-        body: renderNotificationTemplate(rule.DescriptionC, templateValues)
+        body: renderNotificationTemplate(rule.DescriptionC, templateValues, bodyFields)
     };
 }
 

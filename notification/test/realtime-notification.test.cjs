@@ -1,5 +1,7 @@
 /**
  * 変更履歴
+ * 2026/11/30
+ * ・本文の表示名参照・リンク表示値・レコードURLと非再帰置換を検証
  * 2026/11/10
  * ・固定組織の許可4コードと店所連動の宛先名を確認
  * ・送信モード・表示名・複数対象・失敗時メッセージを確認
@@ -44,14 +46,20 @@ function execute(code, input) {
     const sandbox = {
         model: input.model,
         context: {
+            SiteId: 310910, Id: 801366, ApplicationPath: "/", AbsoluteUri: "https://example.invalid/api/items/801366/update",
+            ...input.context,
             UserData: { notificationData: input.data },
             Log(value) { events.push(['log', String(value).replace(/^CC:/, 'Cc:')]); },
             AddMessage(...args) { events.push(['message', ...args]); }
         },
         notifications: { New() { events.push(['newNotification']); return notification; } },
+        users: { Get(id) { events.push(['user',id]); return input.users?.[id]; } },
+        depts: { Get(id) { events.push(['dept',id]); return input.depts?.[id]; } },
+        groups: { Get(id) { events.push(['group',id]); return input.groups?.[id]; } },
         items: {
             GetSite(id) {
                 events.push(['getSite', id]);
+                if (id === (input.context?.SiteId ?? 310910)) return input.missingMainSite ? [] : [{SiteSettings:{Columns:input.mainColumns || []}}];
                 if (input.labelLookupError) throw new Error('表示名の取得エラー');
                 return input.noTargetSite ? [] : [{ SiteSettings: { Columns: [{
                     ColumnName: 'ClassB', ChoicesText: input.targetChoices ?? 'G1,検証グループ\nG2,別グループ'
@@ -61,6 +69,7 @@ function execute(code, input) {
                 events.push(['get', id, query]);
                 const tables = { 843614: input.conditions, 843620: input.targets,
                     846822: input.organizations, 809267: input.mail, 727689: input.gmMappings };
+                if (!query && input.linkedRecords && Object.prototype.hasOwnProperty.call(input.linkedRecords,String(id))) return input.linkedRecords[String(id)];
                 if (!query) return input.rules.filter(rule => rule.ResultId === id);
                 const view = JSON.parse(query).View;
                 if (id === 727689 && input.ignoreGmFilter) return input.gmMappings;
@@ -1193,4 +1202,198 @@ test('上部の新規追加コメントを除去し、宛先表示の店所接�
     const input = fixture();
     input.targetChoices = 'G1,店所に紐づく検証グループ';
     assert.deepEqual(displayedMessages(execute(source, input)), [[`【テスト】店所に紐づく検証グループ${testSuffix}`, 'alert-information']]);
+});
+
+function bodyFixture() {
+    const input = fixture();
+    input.mainColumns = [
+        {ColumnName:'Title',LabelText:'案件名'},
+        {ColumnName:'ClassA',LabelText:'店所',ChoicesText:'[{"SiteId":500}]'},
+        {ColumnName:'ClassB',LabelText:'状態',ChoicesText:'受付,受付中\n完了,対応済み'},
+        {ColumnName:'NumA',LabelText:'数量'},
+        {ColumnName:'CheckA',LabelText:'チェック'},
+        {ColumnName:'DescriptionA',LabelText:'備考'}
+    ];
+    input.model.ClassA = '501';
+    input.model.NumA = 0;
+    input.model.CheckA = false;
+    input.linkedRecords = {'501':[{SiteId:500,ResultId:501,Title:'001'}]};
+    return input;
+}
+function bodyText(result) { return logs(result).find(line => line.startsWith('本文: '))?.slice(4); }
+
+test('本文は表示名から物理名を自動解決し、更新後の値・リンク表示名・URLを埋め込む', () => {
+    const input = bodyFixture();
+    input.rules[0].DescriptionC = '[案件名]\n店所：[店所]／[状態]／数量[数量]／[チェック]\n{URL}\n[N001]';
+    const result = execute(source,input);
+    assert.equal(result.error,undefined);
+    assert.equal(bodyText(result),'検証\n店所：001／対応済み／数量0／false\nhttps://example.invalid/items/801366/edit\n[N001]');
+    assert.ok(!result.events.some(e => e[0]==='send'));
+});
+
+test('表示名を保ったまま物理項目を変えても、対応表の手書きなしで追従する', () => {
+    const input = bodyFixture();
+    input.mainColumns[0].ColumnName = 'DescriptionZ';
+    input.model.DescriptionZ = '別の物理項目の値';
+    input.rules[0].DescriptionC = '[案件名]';
+    assert.equal(bodyText(execute(source,input)),'別の物理項目の値');
+});
+
+test('同じ項目の反復は設定とリンク先を一度ずつ読む', () => {
+    const input = bodyFixture();
+    input.rules[0].DescriptionC='[店所]/[店所]';
+    const result=execute(source,input);
+    assert.equal(bodyText(result),'001/001');
+    assert.equal(result.events.filter(e=>e[0]==='getSite' && e[1]===310910).length,1);
+    assert.equal(result.events.filter(e=>e[0]==='get' && String(e[1])==='501').length,1);
+});
+
+for (const value of [undefined,null,'']) {
+    test(`本文の空値を空文字として扱う: ${value}`, () => {
+        const input=bodyFixture();input.model.DescriptionA=value;input.rules[0].DescriptionC='前[備考]後';
+        assert.equal(bodyText(execute(source,input)),'前後');
+    });
+}
+
+test('値の中の角括弧・波括弧・置換記号を再解釈しない', () => {
+    const input=bodyFixture();input.model.Title='[店所]{URL}$&';input.model.DescriptionA='{電圧}[案件名]';
+    input.rules[0].DescriptionC='[案件名]/{件名}/[備考]';
+    assert.equal(bodyText(execute(source,input)),'[店所]{URL}$&/[店所]{URL}$&/{電圧}[案件名]');
+});
+
+test('既存の角括弧の通知IDを残し、件名の角括弧は新しい置換対象にしない', () => {
+    const input=bodyFixture();input.rules[0].DescriptionB='[案件名] {件名}';input.rules[0].DescriptionC='[N001] [存在しない項目]';
+    const result=execute(source,input);
+    assert.equal(bodyText(result),'[N001] [存在しない項目]');
+    assert.ok(logs(result).includes('件名: [案件名] 検証'));
+});
+
+for (const referenced of [true,false]) {
+    test(`同名項目の曖昧さを検出するのは参照した場合だけ: ${referenced}`, () => {
+        const input=bodyFixture();input.mainColumns.push({ColumnName:'DescriptionB',LabelText:'案件名'});
+        input.rules[0].DescriptionC=referenced?'[案件名]':'[店所]';
+        const result=execute(source,input);
+        if(referenced) {
+            assert.match(result.error,/表示名が重複/);
+            assert.deepEqual(displayedMessages(result),[]);
+        } else assert.equal(bodyText(result),'001');
+    });
+}
+
+for(const rows of [[],[{SiteId:999,ResultId:501,Title:'別サイト'}],[{SiteId:500,ResultId:502,Title:'別レコード'}]]) {
+    test(`リンク先が読めない・不一致なら送信前に止める: ${JSON.stringify(rows)}`,()=>{
+        const input=bodyFixture();input.linkedRecords['501']=rows;input.rules[0].DescriptionC='[店所]';input.sendMode='PRODUCTION';
+        const result=execute(source,input);
+        assert.match(result.error,/リンク先を取得できません/);
+        assert.ok(!result.events.some(e=>['send','newNotification'].includes(e[0])));
+        assert.deepEqual(displayedMessages(result),[]);
+    });
+}
+
+test('旧形式リンクと複数サイト・複数選択を表示名へ変換する',()=>{
+    const input=bodyFixture();input.mainColumns[1].ChoicesText='[[500]]';input.rules[0].DescriptionC='[店所]';
+    assert.equal(bodyText(execute(source,input)),'001');
+    input.mainColumns[1].ChoicesText='[{"SiteId":500},{"SiteId":600}]';input.mainColumns[1].MultipleSelections=true;
+    input.model.ClassA='["501","601"]';input.linkedRecords['601']=[{SiteId:600,IssueId:601,Title:'002'}];
+    assert.equal(bodyText(execute(source,input)),'001, 002');
+});
+
+test('静的選択肢は略称を使わず、複数値とエスケープカンマを表示名にする',()=>{
+    const input=bodyFixture();input.rules[0].DescriptionC='[状態]';input.model.ClassB='["01","02"]';
+    input.data=JSON.stringify({changedFields:{status:{oldValue:'x',newValue:'完了'}}});
+    input.mainColumns[2].MultipleSelections=true;input.mainColumns[2].ChoicesText='01,一\\,二,略称\r\n02,完了';
+    assert.equal(bodyText(execute(source,input)),'一,二, 完了');
+});
+
+for(const [choices,kind,record,expected] of [
+    ['[[Users]]','users',{Name:'担当者の名前'},'担当者の名前'],
+    ['[[Depts]]','depts',{DeptName:'組織の名前'},'組織の名前'],
+    ['[[Groups]]','groups',{GroupName:'グループの名前'},'グループの名前']
+]) {
+    test(`標準選択肢の表示名: ${choices}`,()=>{
+        const input=bodyFixture();input.mainColumns.push({ColumnName:'ClassZ',LabelText:'宛先',ChoicesText:choices});
+        input.model.ClassZ='7';input[kind]={'7':record};input.rules[0].DescriptionC='[宛先]';
+        assert.equal(bodyText(execute(source,input)),expected);
+        input.model.ClassZ=0;
+        assert.equal(bodyText(execute(source,input)),'');
+    });
+}
+
+for(const [contextOverrides,modelOverrides,expected] of [
+    [{AbsoluteUri:'https://host.invalid/mado/api/items/999/update?x=1',ApplicationPath:'/mado/'},{ResultId:123},'https://host.invalid/mado/items/123/edit'],
+    [{AbsoluteUri:'http://host.invalid:8080/items/123/update',ApplicationPath:'/'},{IssueId:456},'http://host.invalid:8080/items/456/edit'],
+    [{AbsoluteUri:'https://host.invalid/x/items/999/bulkupdate',ApplicationPath:'/x'},{ResultId:789},'https://host.invalid/x/items/789/edit']
+]) {
+    test(`URLは編集画面用に生成する: ${expected}`,()=>{
+        const input=fixture();input.context=contextOverrides;Object.assign(input.model,modelOverrides);input.rules[0].DescriptionC='{URL}';
+        assert.equal(bodyText(execute(source,input)),expected);
+    });
+}
+
+for(const contextOverrides of [{AbsoluteUri:''},{AbsoluteUri:'file:///tmp/x'},{Id:0}]) {
+    test(`URL生成に必要な情報がない場合は誤ったURLを送らない: ${JSON.stringify(contextOverrides)}`,()=>{
+        const input=fixture();input.context=contextOverrides;input.rules[0].DescriptionC='{URL}';
+        assert.match(execute(source,input).error,/通知用のレコードURLを取得できません/);
+        input.rules[0].DescriptionC='URLを含まない従来本文';
+        assert.equal(execute(source,input).error,undefined);
+    });
+}
+
+test('本文置換失敗・設定取得不可ではTESTの受付も表示しない',()=>{
+    const input=bodyFixture();input.missingMainSite=true;input.rules[0].DescriptionC='[案件名]';
+    const result=execute(source,input);
+    assert.match(result.error,/項目設定を取得できません/);
+    assert.deepEqual(displayedMessages(result),[]);
+});
+
+test('PRODUCTIONへ渡す本文が置換済みで、通知条件を再評価しない',()=>{
+    const input=bodyFixture();input.sendMode='PRODUCTION';input.trackEvaluation=true;
+    input.rules[0].DescriptionB='{URL}';input.rules[0].DescriptionC='[案件名] [店所] {URL}';
+    const result=execute(source,input);
+    assert.equal(result.error,undefined);
+    const sent=result.events.find(e=>e[0]==='send')[1];
+    assert.equal(sent.Body,'検証 001 https://example.invalid/items/801366/edit');
+    assert.equal(sent.Title,'https://example.invalid/items/801366/edit');
+    assert.equal(result.events.filter(e=>e[0]==='evaluate').length,1);
+});
+
+test('レコードID不明時にサイトIDを対象レコードURLへ流用しない',()=>{
+    const input=fixture();input.context={SiteId:310910,Id:310910};input.rules[0].DescriptionC='{URL}';
+    assert.match(execute(source,input).error,/通知用のレコードURLを取得できません/);
+});
+
+for(const value of ['不正なID','-1']) {
+    test(`本文のリンク値が不正なら検索前に停止: ${value}`,()=>{
+        const input=bodyFixture();input.model.ClassA=value;input.rules[0].DescriptionC='[店所]';
+        const result=execute(source,input);
+        assert.match(result.error,/リンクの値が不正/);
+        assert.ok(!result.events.some(e=>e[0]==='get' && String(e[1])===value));
+    });
+}
+
+test('複数選択に配列でないJSONを渡したら本文を送らない',()=>{
+    const input=bodyFixture();input.mainColumns[1].MultipleSelections=true;input.model.ClassA='{}';input.rules[0].DescriptionC='[店所]';
+    const result=execute(source,input);
+    assert.match(result.error,/複数選択の値が不正/);
+    assert.deepEqual(displayedMessages(result),[]);
+});
+
+test('静的選択肢にない保存値は値を維持し、勝手に別の選択肢へ置き換えない',()=>{
+    const input=bodyFixture();input.model.ClassB='未登録値';input.rules[0].DescriptionC='[状態]';
+    assert.equal(bodyText(execute(source,input)),'未登録値');
+});
+
+test('件名末尾と本文先頭をつなげてURLトークンと誤認しない',()=>{
+    const input=fixture();input.context={AbsoluteUri:''};input.rules[0].DescriptionB='{U';input.rules[0].DescriptionC='RL}';
+    const result=execute(source,input);
+    assert.equal(result.error,undefined);
+    assert.equal(bodyText(result),'RL}');
+    assert.ok(logs(result).includes('件名: {U'));
+});
+
+test('角括弧内の既存波括弧プレースホルダーを隠してしまわない',()=>{
+    const input=fixture();input.rules[0].DescriptionC='[通知:{件名}] [{URL}]';
+    const result=execute(source,input);
+    assert.equal(bodyText(result),'[通知:検証] [https://example.invalid/items/801366/edit]');
+    assert.ok(!result.events.some(e=>e[0]==='getSite' && e[1]===310910));
 });
