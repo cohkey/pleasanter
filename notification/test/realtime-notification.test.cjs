@@ -1,5 +1,7 @@
 /**
  * 変更履歴
+ * 2026/12/01
+ * ・店所だけDescriptionBを参照し、他のリンク項目と空欄の挙動を確認
  * 2026/11/30
  * ・本文の表示名参照・リンク表示値・レコードURLと非再帰置換を検証
  * 2026/11/10
@@ -1217,7 +1219,7 @@ function bodyFixture() {
     input.model.ClassA = '501';
     input.model.NumA = 0;
     input.model.CheckA = false;
-    input.linkedRecords = {'501':[{SiteId:500,ResultId:501,Title:'001'}]};
+    input.linkedRecords = {'501':[{SiteId:500,ResultId:501,Title:'参照先のタイトル',DescriptionB:'001'}]};
     return input;
 }
 function bodyText(result) { return logs(result).find(line => line.startsWith('本文: '))?.slice(4); }
@@ -1294,7 +1296,7 @@ test('旧形式リンクと複数サイト・複数選択を表示名へ変換�
     const input=bodyFixture();input.mainColumns[1].ChoicesText='[[500]]';input.rules[0].DescriptionC='[店所]';
     assert.equal(bodyText(execute(source,input)),'001');
     input.mainColumns[1].ChoicesText='[{"SiteId":500},{"SiteId":600}]';input.mainColumns[1].MultipleSelections=true;
-    input.model.ClassA='["501","601"]';input.linkedRecords['601']=[{SiteId:600,IssueId:601,Title:'002'}];
+    input.model.ClassA='["501","601"]';input.linkedRecords['601']=[{SiteId:600,IssueId:601,Title:'別のタイトル',DescriptionB:'002'}];
     assert.equal(bodyText(execute(source,input)),'001, 002');
 });
 
@@ -1396,4 +1398,35 @@ test('角括弧内の既存波括弧プレースホルダーを隠してしま�
     const result=execute(source,input);
     assert.equal(bodyText(result),'[通知:検証] [https://example.invalid/items/801366/edit]');
     assert.ok(!result.events.some(e=>e[0]==='getSite' && e[1]===310910));
+});
+
+for (const title of ['', 'タイトル側の値']) {
+    test(`店所は参照先Titleに依存せずDescriptionBを使う: ${JSON.stringify(title)}`, () => {
+        const input = bodyFixture();
+        input.linkedRecords['501'][0].Title = title;
+        input.rules[0].DescriptionC = '[店所]';
+        assert.equal(bodyText(execute(source, input)), '001');
+    });
+}
+
+test('店所以外のリンク項目はDescriptionBへ切り替えない', () => {
+    const input = bodyFixture();
+    input.mainColumns[1].LabelText = '取引先';
+    input.rules[0].DescriptionC = '[取引先]';
+    assert.equal(bodyText(execute(source, input)), '参照先のタイトル');
+});
+
+test('店所のDescriptionBが空ならTitleへ勝手にフォールバックしない', () => {
+    const input = bodyFixture();
+    input.linkedRecords['501'][0].DescriptionB = '';
+    input.rules[0].DescriptionC = '[店所]';
+    assert.equal(bodyText(execute(source, input)), '');
+});
+
+test('店所の物理項目を変えても、表示名が店所ならDescriptionBを使う', () => {
+    const input = bodyFixture();
+    input.mainColumns[1].ColumnName = 'ClassX';
+    input.model.ClassX = input.model.ClassA;
+    input.rules[0].DescriptionC = '[店所]';
+    assert.equal(bodyText(execute(source, input)), '001');
 });
