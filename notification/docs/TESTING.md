@@ -34,7 +34,7 @@ node notification/test/check-rule-scope-regression.cjs
 node notification/test/check-target-scope-regression.cjs
 ```
 
-通常テストは288件。後半の2コマンドは通常の成功件数に足すテストではなく、検証用コピーの防御を壊したときに想定した失敗が発生するかを確認する。
+通常テストは293件。後半の2コマンドは通常の成功件数に足すテストではなく、検証用コピーの防御を壊したときに想定した失敗が発生するかを確認する。
 
 - 親IDの取得後フィルタを外す：混在・誤成立・エラー混入・親ID確認の4テストが失敗する。
 - 検索値を単一文字列へ戻す：検索形式のテストが失敗する。
@@ -140,3 +140,13 @@ TESTで通知APIを作成・呼出ししないこと、PRODUCTIONでSendの戻�
 SMTP設定は開始前に退避し、finallyでバイト一致まで復元確認した。一時サイトは固有名を照合して削除し、このテストで生成した送信キューと受信用コンテナも削除した。既存の本番サイト・通知テーブル・実アドレスは変更していない。
 
 ローカル検証記録はnotification-validation-14233/body-mail-results.json、受信メールはbody-mail-received.emlとbody-mail-received.txt。これらは専用環境の検証成果物で、リポジトリにはSMTP設定・認証情報・生メールを追加しない。
+
+## 店所の参照項目修正（2026/12/01）
+
+本文の表示名が「店所」で、リンク項目の場合だけ参照先DescriptionBへ変更。物理項目名の決め打ちはしない。他のリンク項目は従来どおりTitleを使用する。
+
+自動テスト293件成功。Titleが空欄／DescriptionBと異なる場合の店所表示、DescriptionB空欄時にTitleへフォールバックしないこと、店所以外はTitleのままであること、物理項目を変更しても追従することを確認した。既存の通知ID・GM防御の退行検出も成功。
+
+専用Pleasanter1.4.23.3でTitle空欄・DescriptionB=001の店所マスターを作成し、APIでその値を確認してから実更新。TESTで本文「店所：001」を生成し受信0通、PRODUCTIONの検証コピーからローカルSMTPで1通受信し、デコードした本文が一致することを確認した。外部転送はしていない。SMTP設定はバイト一致まで復元し、一時サイト・生成キュー・受信用コンテナも削除した。
+
+ローカルの検証記録はnotification-validation-14233/store-description-mail-results.json、受信内容はstore-description-mail-received.txt。製品コードはTESTのまま。

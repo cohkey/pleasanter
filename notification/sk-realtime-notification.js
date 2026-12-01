@@ -1,5 +1,7 @@
 /**
  * 変更履歴
+ * 2026/12/01
+ * ・本文の[店所]だけ参照先DescriptionBを使い、他のリンク項目はTitleを維持
  * 2026/11/30
  * ・本文の[表示名]を更新後の項目値へ、{URL}を対象レコードURLへ置換
  * 2026/11/10
@@ -794,7 +796,9 @@ function getNotificationFieldText(column) {
                 String(record.ResultId || record.IssueId) === id && siteIds.includes(String(record.SiteId))
             );
             if (!record) throw new Error(`リンク先を取得できません: ${column.LabelText}`);
-            return String(record.Title ?? "");
+            // 店所マスターの表示値はTitleではなくDescriptionBに保存されている。
+            const textField = column.LabelText === "店所" ? "DescriptionB" : "Title";
+            return String(record[textField] ?? "");
         }).join(", ");
     }
 
