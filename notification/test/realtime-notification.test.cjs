@@ -1,5 +1,7 @@
 /**
  * 変更履歴
+ * 2026/12/02
+ * ・共通サイトIDマップと送信フラグの連携を検証
  * 2026/12/01
  * ・店所だけDescriptionBを参照し、他のリンク項目と空欄の挙動を確認
  * 2026/11/30
@@ -26,6 +28,20 @@ const source = fs.readFileSync(process.env.NOTIFICATION_SOURCE || path.join(__di
 const baseline = process.env.NOTIFICATION_BASELINE
     ? fs.readFileSync(process.env.NOTIFICATION_BASELINE, 'utf8')
     : null;
+
+const siteIdMapSource = fs.readFileSync(path.join(__dirname, '../../site-id-map/site-id-map.js'), 'utf8');
+const devSiteIds = {
+    notifyConditions: 843614, notifyTargets: 843620, tenshoDeptMaps: 846822,
+    tenshoGmMaps: 727689, notifyRecipients: 809267, main: 310910
+};
+
+function createNotificationContext(sandbox, { useMaster = false, omitHelper = false } = {}) {
+    sandbox.context ??= {};
+    sandbox.context.UserData ??= {};
+    if (!useMaster) sandbox.context.UserData.siteIdMap = devSiteIds;
+    vm.createContext(sandbox);
+    if (!omitHelper) vm.runInContext(siteIdMapSource, sandbox);
+}
 
 function fixture() {
     return {
@@ -69,8 +85,13 @@ function execute(code, input) {
             },
             Get(id, query) {
                 events.push(['get', id, query]);
-                const tables = { 843614: input.conditions, 843620: input.targets,
-                    846822: input.organizations, 809267: input.mail, 727689: input.gmMappings };
+                if (id === 999999 && input.masterRows) {
+                    // 1.4.23.3の取得結果は配列として読み取れるが、some等を直接呼べない。
+                    return Object.assign({ length: input.masterRows.length }, input.masterRows);
+                }
+                const ids = input.lookupSiteIds ?? devSiteIds;
+                const tables = { [ids.notifyConditions]: input.conditions, [ids.notifyTargets]: input.targets,
+                    [ids.tenshoDeptMaps]: input.organizations, [ids.notifyRecipients]: input.mail, [ids.tenshoGmMaps]: input.gmMappings };
                 if (!query && input.linkedRecords && Object.prototype.hasOwnProperty.call(input.linkedRecords,String(id))) return input.linkedRecords[String(id)];
                 if (!query) return input.rules.filter(rule => rule.ResultId === id);
                 const view = JSON.parse(query).View;
@@ -87,14 +108,16 @@ function execute(code, input) {
             }
         }
     };
-    vm.createContext(sandbox);
+    createNotificationContext(sandbox, { useMaster: Boolean(input.masterRows), omitHelper: input.omitHelper });
     let error;
     try {
         let executable = input.sendEnabled
             ? code.replace('const SEND_ENABLED = false;', 'const SEND_ENABLED = true;')
             : code;
-        const mode = Object.prototype.hasOwnProperty.call(input, 'sendMode') ? input.sendMode : (input.sendEnabled ? 'PRODUCTION' : 'TEST');
-        executable = executable.replace('const NOTIFICATION_SEND_MODE = "TEST";', 'const NOTIFICATION_SEND_MODE = ' + JSON.stringify(mode) + ';');
+        const testMode = Object.prototype.hasOwnProperty.call(input, 'testMode') ? input.testMode : !input.sendEnabled;
+        executable = executable.replace('const NOTIFICATION_TEST_MODE = true;', 'const NOTIFICATION_TEST_MODE = ' + JSON.stringify(testMode) + ';');
+        executable = executable.replace('const NOTIFICATION_SEND_MODE = "TEST";',
+            'const NOTIFICATION_SEND_MODE = ' + JSON.stringify(testMode ? 'TEST' : 'PRODUCTION') + ';');
         if (input.debugEnabled) executable = executable.replace('const NOTIFICATION_DEBUG = false;', 'const NOTIFICATION_DEBUG = true;');
         if (input.fixedOrganizationCodes) executable = executable.replace(/const FIXED_ORGANIZATION_CODES = \[[\s\S]*?\];/,
             'const FIXED_ORGANIZATION_CODES = ' + JSON.stringify(input.fixedOrganizationCodes) + ';');
@@ -207,7 +230,7 @@ function condition(operator, value, field = 'status', pattern = '1') {
 
 function engine(model = {}) {
     const sandbox = { model, context: { Log() {} } };
-    vm.createContext(sandbox);
+    createNotificationContext(sandbox);
     vm.runInContext(source, sandbox);
     return sandbox;
 }
@@ -349,7 +372,7 @@ test('条件検索は親IDを配列として指定し、取得後も完全一致
             return [{ClassA:'10'}, {ClassA:10}, {ClassA:'11'}, {ClassA:'100'}, {}, {ClassA:''}];
         } }
     };
-    vm.createContext(sandbox);
+    createNotificationContext(sandbox);
     vm.runInContext(source, sandbox);
     const rows = sandbox.getNotificationConditions(10);
     assert.equal(requested.ColumnFilterHash.ClassA, '["10"]');
@@ -551,7 +574,7 @@ test('組織検索は分類の両項目を配列で絞り、200件より後の�
                 JSON.parse(requested.ColumnFilterHash.ClassC).includes(row.ClassC)).slice(0, 200);
         } }
     };
-    vm.createContext(sandbox);
+    createNotificationContext(sandbox);
     vm.runInContext(source, sandbox);
     assert.equal(JSON.stringify(sandbox.getOrganizationCodes('216485', 'グリッドサービスG')), '["ORG_PAGE"]');
     assert.equal(requested.ColumnFilterHash.ClassA, '["216485"]');
@@ -568,7 +591,7 @@ test('組織検索の取得後にも店所とグループを完全一致で再�
             { ClassA: '216485', ClassC: 'その他', DescriptionA: 'WRONG_GROUP' }
         ]; } }
     };
-    vm.createContext(sandbox);
+    createNotificationContext(sandbox);
     vm.runInContext(source, sandbox);
     assert.equal(JSON.stringify(sandbox.getOrganizationCodes('216485', 'グリッドサービスG')), '["ORG1","ORG2"]');
 });
@@ -581,7 +604,7 @@ test('組織なしのログで検索0件・照合不一致・組織コード空�
     ]) {
         const lines = [];
         const sandbox = { context: { Log(value) { lines.push(value); } }, items: { Get() { return rows; } } };
-        vm.createContext(sandbox);
+        createNotificationContext(sandbox);
         vm.runInContext(source, sandbox);
         assert.equal(sandbox.getOrganizationCodes('216485', 'グリッドサービスG').length, 0);
         assert.deepEqual(lines, [expected]);
@@ -600,7 +623,7 @@ test('通知対象の親ID分類検索も先頭200件からの取りこぼしを
             return rows.filter(row => JSON.parse(view.ColumnFilterHash.ClassA).includes(row.ClassA)).slice(0, 200);
         } }
     };
-    vm.createContext(sandbox);
+    createNotificationContext(sandbox);
     vm.runInContext(source, sandbox);
     assert.equal(JSON.stringify(sandbox.getNotificationTargets(12)), '[{"group":"グリッドサービスG","addressType":"To","targetType":""}]');
 });
@@ -641,7 +664,7 @@ function searchServiceGroups(store, group, ignoreFilters = false) {
             );
         } }
     };
-    vm.createContext(sandbox);
+    createNotificationContext(sandbox);
     vm.runInContext(source, sandbox);
     const codes = JSON.parse(JSON.stringify(sandbox.getOrganizationCodes(store, group)));
     return { codes, view };
@@ -1036,7 +1059,7 @@ for (const [type, value, name] of [
             input.targets[0].ClassD = type;
             input.targets[0].ClassB = value;
             input.targetChoices = `${value},${name}`;
-            input.sendMode = mode;
+            input.testMode = mode === 'TEST';
             input.trackEvaluation = true;
             if (type === 'FIXED_ORGANIZATION') {
                 input.fixedOrganizationCodes = [value];
@@ -1056,19 +1079,18 @@ for (const [type, value, name] of [
 }
 
 test('TESTは既定値で、モード定数の参照は取得関数だけに集約する', () => {
-    assert.match(source, /const NOTIFICATION_SEND_MODE = "TEST";/);
+    assert.match(source, /const NOTIFICATION_TEST_MODE = true;/);
     assert.doesNotMatch(source, /SEND_ENABLED/);
-    assert.equal((source.match(/\bNOTIFICATION_SEND_MODE\b/g) || []).length, 2);
     const result = execute(source, fixture());
     assert.equal(displayedMessages(result).length, 1);
     assert.ok(displayedMessages(result)[0][0].startsWith('【テスト】'));
     assert.ok(!result.events.some(e => ['send', 'newNotification'].includes(e[0])));
 });
 
-for (const mode of ['BAD', '', 'test', 'TEST ', false, 0, null, undefined, {}, []]) {
+for (const mode of ['TEST', 'PRODUCTION', 'true', 'false', '', 0, 1, null, undefined, {}, []]) {
     test(`未知の送信モード ${JSON.stringify(mode)} は検索・送信・受付表示前にエラー`, () => {
         const input = fixture();
-        input.sendMode = mode;
+        input.testMode = mode;
         const result = execute(source, input);
         assert.match(result.error, /通知送信モードが不正/);
         assert.deepEqual(displayedMessages(result), []);
@@ -1087,7 +1109,7 @@ for (const mode of ['TEST', 'PRODUCTION']) {
     ]) {
         test(`成功表示の抑止: ${mode}/${name}`, () => {
             const input = fixture();
-            input.sendMode = mode;
+            input.testMode = mode === 'TEST';
             configure(input);
             const result = execute(source, input);
             assert.deepEqual(displayedMessages(result), []);
@@ -1099,7 +1121,7 @@ for (const mode of ['TEST', 'PRODUCTION']) {
 for (const mode of ['TEST', 'PRODUCTION']) {
     test(`複数対象の全表示名を使い、同じ対象のTo/Cc重複は名前を重ねない（${mode}）`, () => {
         const input = fixture();
-        input.sendMode = mode;
+        input.testMode = mode === 'TEST';
         input.fixedOrganizationCodes = ['FIX001'];
         input.targetChoices = 'G1,現場グループ\nFIX001,固定グループ';
         input.targets.push({ ClassA:'10', ClassB:'FIX001', ClassC:'Cc', ClassD:'FIXED_ORGANIZATION' },
@@ -1147,7 +1169,7 @@ test('静的選択肢の省略表示名・エスケープしたカンマ・略�
 
 test('PRODUCTIONのSend=falseでは失敗だけ表示し、TEST受付や成功を表示しない', () => {
     const input = fixture();
-    input.sendMode = 'PRODUCTION';
+    input.testMode = false;
     input.sendResult = false;
     const result = execute(source, input);
     assert.deepEqual(displayedMessages(result), [['店所に紐づく検証グループ宛の依頼メールの送信に失敗しました。', 'alert-error']]);
@@ -1156,7 +1178,7 @@ test('PRODUCTIONのSend=falseでは失敗だけ表示し、TEST受付や成功�
 
 test('PRODUCTIONのSend例外では成功表示せず、従来どおり中断する', () => {
     const input = fixture();
-    input.sendMode = 'PRODUCTION';
+    input.testMode = false;
     input.sendThrows = true;
     const result = execute(source, input);
     assert.equal(result.error, '送信API例外');
@@ -1284,7 +1306,7 @@ for (const referenced of [true,false]) {
 
 for(const rows of [[],[{SiteId:999,ResultId:501,Title:'別サイト'}],[{SiteId:500,ResultId:502,Title:'別レコード'}]]) {
     test(`リンク先が読めない・不一致なら送信前に止める: ${JSON.stringify(rows)}`,()=>{
-        const input=bodyFixture();input.linkedRecords['501']=rows;input.rules[0].DescriptionC='[店所]';input.sendMode='PRODUCTION';
+        const input=bodyFixture();input.linkedRecords['501']=rows;input.rules[0].DescriptionC='[店所]';input.testMode=false;
         const result=execute(source,input);
         assert.match(result.error,/リンク先を取得できません/);
         assert.ok(!result.events.some(e=>['send','newNotification'].includes(e[0])));
@@ -1349,7 +1371,7 @@ test('本文置換失敗・設定取得不可ではTESTの受付も表示しな�
 });
 
 test('PRODUCTIONへ渡す本文が置換済みで、通知条件を再評価しない',()=>{
-    const input=bodyFixture();input.sendMode='PRODUCTION';input.trackEvaluation=true;
+    const input=bodyFixture();input.testMode=false;input.trackEvaluation=true;
     input.rules[0].DescriptionB='{URL}';input.rules[0].DescriptionC='[案件名] [店所] {URL}';
     const result=execute(source,input);
     assert.equal(result.error,undefined);
@@ -1429,4 +1451,43 @@ test('店所の物理項目を変えても、表示名が店所ならDescription
     input.model.ClassX = input.model.ClassA;
     input.rules[0].DescriptionC = '[店所]';
     assert.equal(bodyText(execute(source, input)), '001');
+});
+
+test('共通マップで実行環境を判定し、条件・通知対象・店所対応表・メール設定を解決する', () => {
+    const input = fixture();
+    const stg = Object.fromEntries(Object.entries(devSiteIds).map(([key, id]) => [key, id + 1000000]));
+    input.lookupSiteIds = stg;
+    input.context = { SiteId: stg.main };
+    input.masterRows = Object.entries(devSiteIds).map(([ClassA, NumA]) => ({
+        ClassA, NumA, NumB: stg[ClassA], NumC: 0
+    }));
+    input.targets.push({ ClassA: '10', ClassB: '客サGM', ClassC: 'Cc', ClassD: 'GM' });
+    input.gmMappings = [{ ClassA: '001', ClassC: '客サ', NumA: 73, DescriptionA: 'GM001' }];
+    const result = execute(source, input);
+    assert.equal(result.error, undefined);
+    const ids = result.events.filter(([type]) => type === 'get').map(([, id]) => id);
+    assert.deepEqual(ids, [999999, stg.notifyConditions, 10, stg.notifyConditions,
+        stg.notifyTargets, stg.tenshoDeptMaps, stg.notifyRecipients, stg.tenshoGmMaps]);
+    assert.ok(result.events.some(([type, id]) => type === 'getSite' && id === stg.notifyTargets));
+    assert.ok(result.events.some(([type, message]) => type === 'message' && message.startsWith('【テスト】')));
+    assert.ok(!result.events.some(([type]) => type === 'send'));
+});
+
+test('必要なキーが未登録なら実送信フラグでも送信しない', () => {
+    const input = fixture();
+    input.testMode = false;
+    input.masterRows = Object.entries(devSiteIds).filter(([key]) => key !== 'notifyRecipients')
+        .map(([ClassA, NumA]) => ({ ClassA, NumA, NumB: 0, NumC: 0 }));
+    const result = execute(source, input);
+    assert.match(result.error, /通知のサイトIDが未設定または不正です: notifyRecipients/);
+    assert.ok(!result.events.some(([type]) => type === 'newNotification'));
+});
+
+test('共通スクリプト未登録時は原因を示し、送信しない', () => {
+    const input = fixture();
+    input.omitHelper = true;
+    input.testMode = false;
+    const result = execute(source, input);
+    assert.match(result.error, /共通の getSiteIdMap.*読み込まれていません/);
+    assert.ok(!result.events.some(([type]) => type === 'newNotification'));
 });

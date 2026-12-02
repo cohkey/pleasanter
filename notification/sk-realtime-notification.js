@@ -1,5 +1,7 @@
 /**
  * 変更履歴
+ * 2026/12/02
+ * ・送信モードを真偽値にし、通知関連のサイトIDを共通サイトIDマップから取得
  * 2026/12/01
  * ・本文の[店所]だけ参照先DescriptionBを使い、他のリンク項目はTitleを維持
  * 2026/11/30
@@ -20,13 +22,16 @@
  * ・通知条件を親ルールIDで絞り込み、別通知IDの条件が混在する問題を修正
  */
 
-const SITE_IDS = {
-    conditions: 843614,
-    rules: 843610,
-    targets: 843620,
-    organizations: 846822,
-    gmMappings: 727689,
-    mailSettings: 809267
+function getNotificationSiteId(siteKey) {
+    if (typeof getSiteIdMap !== "function") {
+        throw new Error("共通の getSiteIdMap(context) が読み込まれていません");
+    }
+
+    const siteId = getSiteIdMap(context)[siteKey];
+    if (!Number.isSafeInteger(siteId) || siteId <= 0) {
+        throw new Error(`通知のサイトIDが未設定または不正です: ${siteKey}`);
+    }
+    return siteId;
 }
 
 // 通知対象ClassDの保存値。ClassBは区分に応じてグループ区分／組織コードを共用する。
@@ -46,15 +51,14 @@ const NOTIFICATION_GM_CATEGORIES = {
 // 固定組織として指定できる組織コード（保存値）。
 const FIXED_ORGANIZATION_CODES = ["1014797", "1015247", "1015246", "TTA"];
 
-// 送信モードの参照はgetNotificationSendModeに集約する。初期値では実送信しない。
-const NOTIFICATION_SEND_MODE = "TEST";
+// trueは受付表示のみ、falseはメールを送信する。
+const NOTIFICATION_TEST_MODE = true;
 
-function getNotificationSendMode() {
-    const mode = NOTIFICATION_SEND_MODE;
-    if (!["TEST", "PRODUCTION"].includes(mode)) {
-        throw new Error(`通知送信モードが不正です: ${mode}`);
+function getNotificationTestMode() {
+    if (typeof NOTIFICATION_TEST_MODE !== "boolean") {
+        throw new Error("通知送信モードが不正です。NOTIFICATION_TEST_MODE に true または false を設定してください");
     }
-    return mode;
+    return NOTIFICATION_TEST_MODE;
 }
 
 // trueにすると、不成立ルールも含む条件一覧・評価JSONを出力する。
@@ -147,7 +151,7 @@ function getRelatedConditions(changedFieldNames) {
     };
 
     const records = Array.from(items.Get(
-        843614,
+        getNotificationSiteId("notifyConditions"),
         JSON.stringify(data)
     ));
 
@@ -175,7 +179,7 @@ function getNotificationConditions(ruleId) {
     };
 
     return Array.from(items.Get(
-        843614,
+        getNotificationSiteId("notifyConditions"),
         JSON.stringify(data)
     )).filter(condition =>
         String(condition.ClassA) === String(ruleId)
@@ -334,7 +338,7 @@ function getNotificationTargets(ruleId) {
     };
 
     const records = Array.from(items.Get(
-        SITE_IDS.targets,
+        getNotificationSiteId("notifyTargets"),
         JSON.stringify(data)
     ));
 
@@ -379,7 +383,7 @@ function getOrganizationCodes(tenshoCode, groupCode) {
     };
 
     const records = Array.from(items.Get(
-        SITE_IDS.organizations,
+        getNotificationSiteId("tenshoDeptMaps"),
         JSON.stringify(data)
     ));
 
@@ -421,7 +425,7 @@ function getGmGroupAddresses(tenshoCode, category) {
             }
         }
     };
-    const records = Array.from(items.Get(SITE_IDS.gmMappings, JSON.stringify(data)));
+    const records = Array.from(items.Get(getNotificationSiteId("tenshoGmMaps"), JSON.stringify(data)));
     const matched = records.filter(record =>
         String(record[fields.store]) === store &&
         String(record[fields.category]) === category
@@ -473,7 +477,7 @@ function getMailRecipients(organizationCode) {
     }
 
     const records = Array.from(items.Get(
-        SITE_IDS.mailSettings,
+        getNotificationSiteId("notifyRecipients"),
         JSON.stringify(data)
     ));
 
@@ -898,7 +902,7 @@ function getNotificationTargetLabel(targets) {
     let names = uniqueTargets.map(knownName);
     if (names.some(name => !name)) {
         try {
-            const site = Array.from(items.GetSite(SITE_IDS.targets))[0];
+            const site = Array.from(items.GetSite(getNotificationSiteId("notifyTargets")))[0];
             const column = Array.from(site?.SiteSettings?.Columns || [])
                 .find(column => column.ColumnName === "ClassB");
             const labels = new Map();
@@ -927,7 +931,7 @@ function getNotificationTargetLabel(targets) {
 /**
  * TESTは受付表示のみ、PRODUCTIONは既存の通知APIで送信する。
  */
-function sendNotification(rule, recipients, message, targets, mode = getNotificationSendMode()) {
+function sendNotification(rule, recipients, message, targets, isTestMode = getNotificationTestMode()) {
     context.Log(`To: ${recipients.To}`);
     context.Log(`Cc: ${recipients.Cc}`);
     context.Log(`Bcc: ${recipients.Bcc}`);
@@ -935,11 +939,11 @@ function sendNotification(rule, recipients, message, targets, mode = getNotifica
     context.Log(`本文: ${message.body}`);
 
     // 呼出側の引数が不正でもPRODUCTION扱いにしない。
-    if (!["TEST", "PRODUCTION"].includes(mode)) {
-        throw new Error(`通知送信モードが不正です: ${mode}`);
+    if (typeof isTestMode !== "boolean") {
+        throw new Error("通知送信モードが不正です。true または false を指定してください");
     }
     const targetLabel = getNotificationTargetLabel(targets);
-    if (mode === "TEST") {
+    if (isTestMode) {
         context.Log("TESTモードのため実際のメールは送信していません");
         // 改行の実画面確認ができていないため、追加CSS不要の1行表示にする。
         context.AddMessage(
@@ -970,7 +974,7 @@ function sendNotification(rule, recipients, message, targets, mode = getNotifica
 /**
  * 条件が成立したルールの通知対象を取得し、通知を処理する。
  */
-function processNotificationRule(rule, mode) {
+function processNotificationRule(rule, isTestMode) {
     const notificationTargets = getNotificationTargets(rule.ResultId);
 
     if (notificationTargets.length === 0) {
@@ -984,7 +988,7 @@ function processNotificationRule(rule, mode) {
     const recipients = createNotificationRecipients(rule, tenshoCode, notificationTargets);
     const message = createNotificationMessage(rule, tenshoCode);
 
-    sendNotification(rule, recipients, message, notificationTargets, mode);
+    sendNotification(rule, recipients, message, notificationTargets, isTestMode);
 }
 
 /**
@@ -997,7 +1001,7 @@ function sendRealtimeNotification() {
     let interrupted = false;
 
     try {
-        const mode = getNotificationSendMode();
+        const isTestMode = getNotificationTestMode();
         const changedFields = readNotificationChanges();
 
         if (!changedFields) {
@@ -1016,7 +1020,7 @@ function sendRealtimeNotification() {
         for (const rule of notificationRules) {
             if (matchesNotificationRule(rule, changedFields)) {
                 matchedCount++;
-                processNotificationRule(rule, mode);
+                processNotificationRule(rule, isTestMode);
             } else {
                 unmatchedCount++;
             }

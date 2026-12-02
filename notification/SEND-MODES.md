@@ -5,14 +5,14 @@
 ## 設定
 
 ```js
-const NOTIFICATION_SEND_MODE = "TEST";
+const NOTIFICATION_TEST_MODE = true;
 ```
 
-- TEST：条件・通知対象・宛先・件名本文まで通常どおり生成し、受付メッセージだけ表示する。notifications.New / notification.Sendは呼ばない。
-- PRODUCTION：従来どおりnotifications.Newでメールを作成し、notification.Sendの戻り値で成功・失敗表示を切り替える。
-- それ以外：設定エラーとして中断する。TESTやPRODUCTIONへ自動補正しない。
+- `true`（テスト）：条件・通知対象・宛先・件名本文まで通常どおり生成し、受付メッセージだけ表示する。notifications.New / notification.Sendは呼ばない。
+- `false`（本番送信）：従来どおりnotifications.Newでメールを作成し、notification.Sendの戻り値で成功・失敗表示を切り替える。
+- 真偽値以外は設定エラーとして中断する。
 
-旧SEND_ENABLEDは廃止。設定値の参照はgetNotificationSendModeだけに集約し、処理開始時に検証して各ルールへ渡す。送信関数も未知の引数を本番扱いにしない。NOTIFICATION_DEBUGはログの詳細表示専用で、送信モードとは独立している。
+旧SEND_ENABLEDは廃止。設定値の参照はgetNotificationTestModeだけに集約し、処理開始時に検証して各ルールへ渡す。送信関数も未知の引数を本番扱いにしない。NOTIFICATION_DEBUGはログの詳細表示専用で、送信モードとは独立している。
 
 ## 表示例
 
@@ -40,7 +40,7 @@ ABCグループ宛の依頼メールの送信に失敗しました。
 
 ## 対象の表示名
 
-固定組織は通知対象テーブル（SITE_IDS.targets）のClassBの静的選択肢から表示名を取得する。items.GetSiteで設定を読み、SiteSettings.ColumnsのClassB.ChoicesTextを参照する。宛先検索には保存値を使い、メッセージには表示名を使う。固定組織の許可コードは`1014797`・`1015247`・`1015246`・`TTA`。
+固定組織は通知対象テーブル（マップの `notifyTargets`）のClassBの静的選択肢から表示名を取得する。items.GetSiteで設定を読み、SiteSettings.ColumnsのClassB.ChoicesTextを参照する。宛先検索には保存値を使い、メッセージには表示名を使う。固定組織の許可コードは`1014797`・`1015247`・`1015246`・`TTA`。
 
 店所連動組織・GMは「店所に紐づく」を付ける。客サ・グリサは次の指定名称に整える。この対応は表示専用で、宛先検索の値や対応表は変更しない。その他の店所連動組織はClassBの表示名に同じ接頭語を付ける。
 
