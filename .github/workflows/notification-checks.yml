@@ -5,11 +5,13 @@ on:
     paths:
       - 'notification/**'
       - 'site-id-map/site-id-map.js'
+      - 'scripts-log/serverScriptLogger.js'
       - '.github/workflows/notification-checks.yml'
   push:
     paths:
       - 'notification/**'
       - 'site-id-map/site-id-map.js'
+      - 'scripts-log/serverScriptLogger.js'
       - '.github/workflows/notification-checks.yml'
   workflow_dispatch:
 
