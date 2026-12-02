@@ -1,6 +1,7 @@
 /**
  * 変更履歴
  * 2026/12/02
+ * ・主要な通知関数の入口を共通SSログに記録
  * ・通知の実行結果と警告を更新後イベントの共通SSログに記録
  * ・送信モードを真偽値にし、通知関連のサイトIDを共通サイトIDマップから取得
  * 2026/12/01
@@ -334,7 +335,8 @@ function evaluateConditions(conditions, changedFields) {
     );
 }
 
-function getNotificationTargets(ruleId) {
+function getNotificationTargets(ruleId, logger) {
+    logger?.info("getNotificationTargets");
     const data = {
         View: {
             ColumnFilterHash: {
@@ -585,7 +587,8 @@ function removeDuplicateRecipients(recipients) {
  * 更新前に保存した変更情報を読み取る。
  * 引き継ぎデータがない場合はnullを返す。
  */
-function readNotificationChanges() {
+function readNotificationChanges(logger) {
+    logger?.info("readNotificationChanges");
     const notificationDataJson = context.UserData.notificationData;
 
     if (!notificationDataJson) {
@@ -604,6 +607,7 @@ function readNotificationChanges() {
  * 変更された項目を起点に、有効な候補ルールを取得する。
  */
 function getCandidateNotificationRules(changedFieldNames, logger) {
+    logger?.info("getCandidateNotificationRules");
     const relatedConditions = getRelatedConditions(changedFieldNames);
     const notificationRuleIds = [
         ...new Set(
@@ -628,7 +632,8 @@ function getCandidateNotificationRules(changedFieldNames, logger) {
 /**
  * ルールに紐づく条件を取得し、判定結果を記録する。
  */
-function matchesNotificationRule(rule, changedFields) {
+function matchesNotificationRule(rule, changedFields, logger) {
+    logger?.info("matchesNotificationRule");
     const previousBuffer = notificationConditionLogBuffer;
     const messages = [];
     notificationConditionLogBuffer = messages;
@@ -735,7 +740,8 @@ function getTargetRecipientAddresses(rule, tenshoCode, target) {
 /**
  * To・Cc・Bccを作成し、重複排除とToの必須チェックを行う。
  */
-function createNotificationRecipients(rule, tenshoCode, notificationTargets) {
+function createNotificationRecipients(rule, tenshoCode, notificationTargets, logger) {
+    logger?.info("createNotificationRecipients");
     const recipients = {
         To: [],
         Cc: [],
@@ -860,7 +866,8 @@ function renderNotificationTemplate(template, templateValues, bodyFields) {
 /**
  * 更新後のレコードからメールの件名・本文を作成する。
  */
-function createNotificationMessage(rule, tenshoCode) {
+function createNotificationMessage(rule, tenshoCode, logger) {
+    logger?.info("createNotificationMessage");
     const templateValues = {
         "件名": String(model.Title ?? ""),
         "店所コード": tenshoCode,
@@ -941,6 +948,7 @@ function getNotificationTargetLabel(targets) {
  * TESTは受付表示のみ、PRODUCTIONは既存の通知APIで送信する。
  */
 function sendNotification(rule, recipients, message, targets, isTestMode = getNotificationTestMode(), logger) {
+    logger?.info("sendNotification");
     context.Log(`To: ${recipients.To}`);
     context.Log(`Cc: ${recipients.Cc}`);
     context.Log(`Bcc: ${recipients.Bcc}`);
@@ -986,7 +994,8 @@ function sendNotification(rule, recipients, message, targets, isTestMode = getNo
  * 条件が成立したルールの通知対象を取得し、通知を処理する。
  */
 function processNotificationRule(rule, isTestMode, logger) {
-    const notificationTargets = getNotificationTargets(rule.ResultId);
+    logger?.info("processNotificationRule");
+    const notificationTargets = getNotificationTargets(rule.ResultId, logger);
 
     if (notificationTargets.length === 0) {
         logNotificationResult(logger, "warn", logger
@@ -998,8 +1007,8 @@ function processNotificationRule(rule, isTestMode, logger) {
     context.Log(`通知対象: ${JSON.stringify(notificationTargets)}`);
 
     const tenshoCode = String(model.ClassD ?? "");
-    const recipients = createNotificationRecipients(rule, tenshoCode, notificationTargets);
-    const message = createNotificationMessage(rule, tenshoCode);
+    const recipients = createNotificationRecipients(rule, tenshoCode, notificationTargets, logger);
+    const message = createNotificationMessage(rule, tenshoCode, logger);
 
     sendNotification(rule, recipients, message, notificationTargets, isTestMode, logger);
 }
@@ -1008,6 +1017,7 @@ function processNotificationRule(rule, isTestMode, logger) {
  * 変更情報を起点に候補ルールを判定し、成立した通知を処理する。
  */
 function sendRealtimeNotification(logger) {
+    logger?.info("sendRealtimeNotification");
     let candidateCount = 0;
     let matchedCount = 0;
     let unmatchedCount = 0;
@@ -1015,7 +1025,7 @@ function sendRealtimeNotification(logger) {
 
     try {
         const isTestMode = getNotificationTestMode();
-        const changedFields = readNotificationChanges();
+        const changedFields = readNotificationChanges(logger);
 
         if (!changedFields) {
             return;
@@ -1031,7 +1041,7 @@ function sendRealtimeNotification(logger) {
         candidateCount = notificationRules.length;
 
         for (const rule of notificationRules) {
-            if (matchesNotificationRule(rule, changedFields)) {
+            if (matchesNotificationRule(rule, changedFields, logger)) {
                 matchedCount++;
                 if (logger) logger.info(`通知条件成立（通知ID: ${rule.Title}）`);
                 processNotificationRule(rule, isTestMode, logger);
