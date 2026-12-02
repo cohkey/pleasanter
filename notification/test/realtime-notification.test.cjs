@@ -1,6 +1,7 @@
 /**
  * 変更履歴
  * 2026/12/02
+ * ・共通SSロガーへの保存依頼とログレベルを確認
  * ・共通サイトIDマップと送信フラグの連携を検証
  * 2026/12/01
  * ・店所だけDescriptionBを参照し、他のリンク項目と空欄の挙動を確認
@@ -58,6 +59,8 @@ function fixture() {
     };
 }
 
+const serverLoggerSource = fs.readFileSync(path.join(__dirname, '../../scripts-log/serverScriptLogger.js'), 'utf8');
+
 function execute(code, input) {
     const events = [];
     const notification = { Send() { events.push(['send', { ...this, Send: undefined }]); if (input.sendThrows) throw new Error('送信API例外'); return input.sendResult; } };
@@ -68,7 +71,8 @@ function execute(code, input) {
             ...input.context,
             UserData: { notificationData: input.data },
             Log(value) { events.push(['log', String(value).replace(/^CC:/, 'Cc:')]); },
-            AddMessage(...args) { events.push(['message', ...args]); }
+            AddMessage(...args) { events.push(['message', ...args]); },
+            AddResponse(...args) { events.push(['response', ...args]); }
         },
         notifications: { New() { events.push(['newNotification']); return notification; } },
         users: { Get(id) { events.push(['user',id]); return input.users?.[id]; } },
@@ -76,6 +80,10 @@ function execute(code, input) {
         groups: { Get(id) { events.push(['group',id]); return input.groups?.[id]; } },
         items: {
             GetSite(id) {
+                if (input.useServerLogger && id === 4321) {
+                    events.push(['saveLog', { ...sandbox.context.UserData.ScriptLogRequest }]);
+                    return [];
+                }
                 events.push(['getSite', id]);
                 if (id === (input.context?.SiteId ?? 310910)) return input.missingMainSite ? [] : [{SiteSettings:{Columns:input.mainColumns || []}}];
                 if (input.labelLookupError) throw new Error('表示名の取得エラー');
@@ -129,7 +137,15 @@ function execute(code, input) {
                 return original(c, f);
             };
         }
-        sandbox.sendRealtimeNotification();
+        if (input.useServerLogger) {
+            vm.runInContext(serverLoggerSource, sandbox);
+            sandbox.runEvent(sandbox.context, 'after-update', [
+                { name: 'sendRealtimeNotification', label: 'リアルタイム通知', action: sandbox.sendRealtimeNotification },
+                { name: 'anotherStep', label: '後続処理', action: logger => logger.info('後続処理の記録') }
+            ], { logSiteId: 4321, enableConsoleLog: false });
+        } else {
+            sandbox.sendRealtimeNotification();
+        }
     } catch (e) { error = e.message; }
     return JSON.parse(JSON.stringify({ events, error }));
 }
@@ -1491,3 +1507,38 @@ test('共通スクリプト未登録時は原因を示し、送信しない', ()
     assert.match(result.error, /共通の getSiteIdMap.*読み込まれていません/);
     assert.ok(!result.events.some(([type]) => type === 'newNotification'));
 });
+
+for (const [name, configure, level, expected] of [
+    ['テスト送信', () => {}, 'info', 'TESTモードのため実際のメールは送信していません'],
+    ['送信成功', f => { f.testMode = false; }, 'info', 'リアルタイム通知の送信成功'],
+    ['通知対象なし', f => { f.targets = []; }, 'warn', '通知対象が未設定のためスキップ'],
+    ['親ルールなし', f => { f.rules = []; }, 'warn', '通知ルールが見つかりません: 10'],
+    ['送信失敗', f => { f.testMode = false; f.sendResult = false; }, 'error', 'リアルタイム通知の送信失敗'],
+    ['送信時の例外', f => { f.testMode = false; f.sendThrows = true; }, 'error', 'Error: 送信API例外']
+]) {
+    test(`SSイベントへのログ記録: ${name}`, () => {
+        const input = fixture();
+        input.useServerLogger = true;
+        input.rules[0].DescriptionB = '件名の具体値';
+        input.rules[0].DescriptionC = '本文の具体値';
+        configure(input);
+
+        const result = execute(source, input);
+        assert.equal(result.error, undefined);
+        const saves = result.events.filter(([type]) => type === 'saveLog');
+        assert.equal(saves.length, 1);
+        const log = saves[0][1];
+        assert.equal(log.processName, 'after-update');
+        assert.equal(log.level, level);
+        assert.ok(log.detail.split('\n').some(line => line.includes('[' + level + ']') && line.includes(expected)));
+        assert.doesNotMatch(log.detail, /test@example\.invalid|件名の具体値|本文の具体値/);
+        if (input.sendThrows) {
+            assert.match(log.detail, /通知処理中断/);
+            assert.equal(log.detail.split('Error: 送信API例外').length - 1, 1);
+            assert.doesNotMatch(log.detail, /後続処理の記録/);
+        } else {
+            assert.match(log.detail, /通知処理終了/);
+            assert.match(log.detail, /後続処理の記録/);
+        }
+    });
+}

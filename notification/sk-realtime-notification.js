@@ -1,6 +1,7 @@
 /**
  * 変更履歴
  * 2026/12/02
+ * ・通知の実行結果と警告を更新後イベントの共通SSログに記録
  * ・送信モードを真偽値にし、通知関連のサイトIDを共通サイトIDマップから取得
  * 2026/12/01
  * ・本文の[店所]だけ参照先DescriptionBを使い、他のリンク項目はTitleを維持
@@ -65,6 +66,14 @@ function getNotificationTestMode() {
 const NOTIFICATION_DEBUG = false;
 let notificationConditionLogBuffer = null;
 
+function logNotificationResult(logger, level, message) {
+    if (logger) {
+        logger[level](message);
+    } else {
+        context.Log(message);
+    }
+}
+
 function logNotificationDebug(message) {
     if (NOTIFICATION_DEBUG) {
         context.Log(message);
@@ -110,14 +119,14 @@ function getNotificationFields() {
     });
 }
 
-function getNotificationRules(notificationRuleIds) {
+function getNotificationRules(notificationRuleIds, logger) {
     const notificationRules = [];
 
     for (const ruleId of notificationRuleIds) {
         const records = Array.from(items.Get(Number(ruleId)));
 
         if (records.length === 0) {
-            context.Log(`通知ルールが見つかりません: ${ruleId}`);
+            logNotificationResult(logger, "warn", `通知ルールが見つかりません: ${ruleId}`);
             continue;
         }
 
@@ -594,7 +603,7 @@ function readNotificationChanges() {
 /**
  * 変更された項目を起点に、有効な候補ルールを取得する。
  */
-function getCandidateNotificationRules(changedFieldNames) {
+function getCandidateNotificationRules(changedFieldNames, logger) {
     const relatedConditions = getRelatedConditions(changedFieldNames);
     const notificationRuleIds = [
         ...new Set(
@@ -609,7 +618,7 @@ function getCandidateNotificationRules(changedFieldNames) {
         return [];
     }
 
-    const notificationRules = getNotificationRules(notificationRuleIds);
+    const notificationRules = getNotificationRules(notificationRuleIds, logger);
 
     logNotificationDebug(`通知候補: ${notificationRules.map(rule => rule.Title).join(", ") || "なし"}`);
 
@@ -931,7 +940,7 @@ function getNotificationTargetLabel(targets) {
 /**
  * TESTは受付表示のみ、PRODUCTIONは既存の通知APIで送信する。
  */
-function sendNotification(rule, recipients, message, targets, isTestMode = getNotificationTestMode()) {
+function sendNotification(rule, recipients, message, targets, isTestMode = getNotificationTestMode(), logger) {
     context.Log(`To: ${recipients.To}`);
     context.Log(`Cc: ${recipients.Cc}`);
     context.Log(`Bcc: ${recipients.Bcc}`);
@@ -944,7 +953,9 @@ function sendNotification(rule, recipients, message, targets, isTestMode = getNo
     }
     const targetLabel = getNotificationTargetLabel(targets);
     if (isTestMode) {
-        context.Log("TESTモードのため実際のメールは送信していません");
+        logNotificationResult(logger, "info", logger
+            ? `TESTモードのため実際のメールは送信していません（通知ID: ${rule.Title}）`
+            : "TESTモードのため実際のメールは送信していません");
         // 改行の実画面確認ができていないため、追加CSS不要の1行表示にする。
         context.AddMessage(
             `【テスト】${targetLabel}宛の依頼メールの送信を受け付けました。 ※実際のメールは送信していません。`,
@@ -963,10 +974,10 @@ function sendNotification(rule, recipients, message, targets, isTestMode = getNo
     notification.Body = message.body;
 
     if (notification.Send()) {
-        context.Log(`リアルタイム通知の送信成功（通知ID: ${rule.Title}）`);
+        logNotificationResult(logger, "info", `リアルタイム通知の送信成功（通知ID: ${rule.Title}）`);
         context.AddMessage(`${targetLabel}宛に依頼メールを送信しました。`, 'alert-information');
     } else {
-        context.Log(`リアルタイム通知の送信失敗（通知ID: ${rule.Title}）`);
+        logNotificationResult(logger, "error", `リアルタイム通知の送信失敗（通知ID: ${rule.Title}）`);
         context.AddMessage(`${targetLabel}宛の依頼メールの送信に失敗しました。`, 'alert-error');
     }
 }
@@ -974,11 +985,13 @@ function sendNotification(rule, recipients, message, targets, isTestMode = getNo
 /**
  * 条件が成立したルールの通知対象を取得し、通知を処理する。
  */
-function processNotificationRule(rule, isTestMode) {
+function processNotificationRule(rule, isTestMode, logger) {
     const notificationTargets = getNotificationTargets(rule.ResultId);
 
     if (notificationTargets.length === 0) {
-        context.Log("通知対象が未設定のためスキップ");
+        logNotificationResult(logger, "warn", logger
+            ? `通知対象が未設定のためスキップ（通知ID: ${rule.Title}）`
+            : "通知対象が未設定のためスキップ");
         return;
     }
 
@@ -988,13 +1001,13 @@ function processNotificationRule(rule, isTestMode) {
     const recipients = createNotificationRecipients(rule, tenshoCode, notificationTargets);
     const message = createNotificationMessage(rule, tenshoCode);
 
-    sendNotification(rule, recipients, message, notificationTargets, isTestMode);
+    sendNotification(rule, recipients, message, notificationTargets, isTestMode, logger);
 }
 
 /**
  * 変更情報を起点に候補ルールを判定し、成立した通知を処理する。
  */
-function sendRealtimeNotification() {
+function sendRealtimeNotification(logger) {
     let candidateCount = 0;
     let matchedCount = 0;
     let unmatchedCount = 0;
@@ -1014,24 +1027,26 @@ function sendRealtimeNotification() {
             return;
         }
 
-        const notificationRules = getCandidateNotificationRules(changedFieldNames);
+        const notificationRules = getCandidateNotificationRules(changedFieldNames, logger);
         candidateCount = notificationRules.length;
 
         for (const rule of notificationRules) {
             if (matchesNotificationRule(rule, changedFields)) {
                 matchedCount++;
-                processNotificationRule(rule, isTestMode);
+                if (logger) logger.info(`通知条件成立（通知ID: ${rule.Title}）`);
+                processNotificationRule(rule, isTestMode, logger);
             } else {
                 unmatchedCount++;
             }
         }
     } catch (error) {
         interrupted = true;
-        context.Log(`通知処理エラー: ${error.message}`);
+        // loggerがある場合、スタックは呼び出し元のrunEventが記録する。
+        if (!logger) context.Log(`通知処理エラー: ${error.message}`);
         throw error;
     } finally {
         const pending = interrupted ? ` / 未完了${candidateCount - matchedCount - unmatchedCount}件` : "";
-        context.Log(
+        logNotificationResult(logger, "info",
             `----- 通知処理${interrupted ? "中断" : "終了"}: ` +
             `候補${candidateCount}件 / 成立${matchedCount}件 / 不成立${unmatchedCount}件${pending} -----`
         );

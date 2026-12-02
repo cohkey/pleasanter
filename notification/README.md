@@ -41,7 +41,7 @@ GM対応表はサイト727689、店所ClassA・区分ClassC（グリサ／客サ
 
 ## 登録・実行について
 
-ファイルは関数定義のみです。写真に写っていなかった実行呼び出しは追加していません。利用環境の元の登録内容と照合し、更新前に `getNotificationFields()`、更新後に `sendRealtimeNotification()` を呼び出す設定が必要です。Docker検証では、それぞれの実行条件にファイル本体と関数呼び出しを登録しています。
+ファイルは関数定義のみです。写真に写っていなかった実行呼び出しは追加していません。更新前に `getNotificationFields()` を呼びます。更新後は既存の `runEvent` のステップに `action: sendRealtimeNotification` を指定します。直接呼び出す構成では `sendRealtimeNotification()` でコンソール診断を確認できます。[SSログの設定](LOGGING.md)を参照してください。
 
 更新前にsavedとmodelから変更情報を取得し、context.UserData.notificationDataで更新後へ渡します。`NOTIFICATION_TEST_MODE = true` が初期値で、通知APIは呼びません。旧SEND_ENABLEDは廃止し、実送信する場合はfalseに切り替えます。[送信モード・表示名・改行の確認手順](SEND-MODES.md)を参照してください。
 
@@ -93,7 +93,7 @@ node --test notification/test/realtime-notification.test.cjs
 node notification/test/check-rule-scope-regression.cjs
 ```
 
-297件のテストで、正常系、条件分岐、宛先生成、Cc、重複排除、異常系、送信APIの成功・失敗（モック）を確認します。通知IDが異なる条件の混在、誤成立・誤不成立、別ルールの設定エラー混入も回帰テストで確認します。条件検索の形式を変更しているため、写真原本とのAPI呼び出しの完全一致は現行版の検証基準に含めません。
+303件のテストで、正常系、条件分岐、宛先生成、Cc、重複排除、異常系、送信APIの成功・失敗（モック）を確認します。通知IDが異なる条件の混在、誤成立・誤不成立、別ルールの設定エラー混入も回帰テストで確認します。条件検索の形式を変更しているため、写真原本とのAPI呼び出しの完全一致は現行版の検証基準に含めません。
 
 [Dockerでの検証結果](VALIDATION.md)も参照してください。
 
