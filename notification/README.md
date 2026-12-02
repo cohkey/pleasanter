@@ -29,7 +29,7 @@
 | getNotificationFieldText | 選択肢・リンク先を本文用の表示値へ変換する |
 | renderNotificationTemplate | 元のテンプレートを一度だけ置換する |
 | createNotificationMessage | 件名・本文を作成する |
-| getNotificationSendMode | TEST / PRODUCTIONを取得・検証 |
+| getNotificationTestMode | 真偽値の送信フラグを取得・検証 |
 | getNotificationTargetLabel | 店所連動は「店所に紐づく〜」、固定組織はClassBの表示名を使用 |
 | sendNotification | TESTは未送信の受付表示、PRODUCTIONは通知APIと結果表示 |
 
@@ -43,20 +43,22 @@ GM対応表はサイト727689、店所ClassA・区分ClassC（グリサ／客サ
 
 ファイルは関数定義のみです。写真に写っていなかった実行呼び出しは追加していません。利用環境の元の登録内容と照合し、更新前に `getNotificationFields()`、更新後に `sendRealtimeNotification()` を呼び出す設定が必要です。Docker検証では、それぞれの実行条件にファイル本体と関数呼び出しを登録しています。
 
-更新前にsavedとmodelから変更情報を取得し、context.UserData.notificationDataで更新後へ渡します。`NOTIFICATION_SEND_MODE = "TEST"` が初期値で、通知APIは呼びません。旧SEND_ENABLEDは廃止し、実送信はPRODUCTIONに切り替えます。[送信モード・表示名・改行の確認手順](SEND-MODES.md)を参照してください。
+更新前にsavedとmodelから変更情報を取得し、context.UserData.notificationDataで更新後へ渡します。`NOTIFICATION_TEST_MODE = true` が初期値で、通知APIは呼びません。旧SEND_ENABLEDは廃止し、実送信する場合はfalseに切り替えます。[送信モード・表示名・改行の確認手順](SEND-MODES.md)を参照してください。
 
 ## マスターと原本から保持した仕様
 
-| 設定 | サイトID |
-| --- | --- |
-| conditions | 843614 |
-| rules | 843610 |
-| targets | 843620 |
-| organizations | 846822 |
-| gmMappings | 727689 |
-| mailSettings | 809267 |
+更新後のサーバースクリプトから既存の共通 `getSiteIdMap(context)` を呼びます。共通スクリプトを同じ実行スコープに読み込んでください。Pleasanter 1.4.23.3では、取得結果を配列化する修正を含む[共通スクリプト](../site-id-map/site-id-map.js)を使用してください。マップ表自体のサイトIDは共通スクリプト側の設定を使います。
 
-通知条件の検索では843614を直接指定しています。SITE_IDS.conditions / rulesは定義のみで参照されていません。
+| サイトキー（ClassA） | 対象テーブル | 開発サイトID（NumA） |
+| --- | --- | ---: |
+| `notifyTargets` | 通知対象 | 843620 |
+| `notifyConditions` | 通知条件 | 843614 |
+| `tenshoDeptMaps` | 店所／組織対応表 | 846822 |
+| `tenshoGmMaps` | 店所／GMグループ対応表 | 727689 |
+| `notifyRecipients` | メール通知設定 | 809267 |
+| `main` | メインテーブル（環境判定） | 310910 |
+
+実行サイトに応じて共通処理が開発・検証・本番列（NumA・NumB・NumC）を選びます。実行する環境の列には、キーを持つ各行のサイトIDを設定してください。通知ルールは通知条件に保存した親レコードIDから取得します。
 
 - statusはClassB、tenshoCodeはClassD、denatsuはClassEで変更検出・判定します。メールの電圧はClassFです。
 - TOは保存したchange.newValueを比較します。CheckAが真偽値trueのルールだけを採用します。
@@ -91,7 +93,7 @@ node --test notification/test/realtime-notification.test.cjs
 node notification/test/check-rule-scope-regression.cjs
 ```
 
-293件のテストで、正常系、条件分岐、宛先生成、Cc、重複排除、異常系、送信APIの成功・失敗（モック）を確認します。通知IDが異なる条件の混在、誤成立・誤不成立、別ルールの設定エラー混入も回帰テストで確認します。条件検索の形式を変更しているため、写真原本とのAPI呼び出しの完全一致は現行版の検証基準に含めません。
+297件のテストで、正常系、条件分岐、宛先生成、Cc、重複排除、異常系、送信APIの成功・失敗（モック）を確認します。通知IDが異なる条件の混在、誤成立・誤不成立、別ルールの設定エラー混入も回帰テストで確認します。条件検索の形式を変更しているため、写真原本とのAPI呼び出しの完全一致は現行版の検証基準に含めません。
 
 [Dockerでの検証結果](VALIDATION.md)も参照してください。
 

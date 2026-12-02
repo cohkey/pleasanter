@@ -1,3 +1,8 @@
+/**
+ * 変更履歴
+ * 2026/12/02
+ * ・Pleasanterの取得結果を配列に変換してから環境を判定
+ */
 // ========================================
 // 共通_サイトIDマップ取得
 // ========================================
@@ -36,7 +41,7 @@ function getSiteIdMap(context) {
         return context.UserData[SITE_ID_MAP_CACHE_KEY];
     }
 
-    const records = items.Get(SITE_ID_MASTER_SITE_ID);
+    const records = Array.from(items.Get(SITE_ID_MASTER_SITE_ID));
     const env = detectSiteEnv(records, context.SiteId);
     const siteIdMap = buildSiteIdMap(records, ENV_SITE_ID_FIELDS[env]);
 
