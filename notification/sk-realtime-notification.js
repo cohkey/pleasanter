@@ -1,5 +1,7 @@
 /**
  * 変更履歴
+ * 2026/12/03
+ * ・固定組織の宛先をグループ名の保存値で絞り込み
  * 2026/12/02
  * ・主要な通知関数の入口を共通SSログに記録
  * ・通知の実行結果と警告を更新後イベントの共通SSログに記録
@@ -361,7 +363,8 @@ function getNotificationTargets(ruleId, logger) {
         .map(record => ({
             group: String(record.ClassB ?? ""),
             addressType: String(record.ClassC ?? ""),
-            targetType: String(record.ClassD ?? "")
+            targetType: String(record.ClassD ?? ""),
+            fixedGroup: String(record.ClassE ?? "")
         }));
 }
 
@@ -472,9 +475,22 @@ const MAIL_SETTING_FIELDS = {
     emailAddresses: "DescriptionA"
 };
 
-// 組織コードに紐づくメール通知設定を取得
-function getMailRecipients(organizationCode) {
+// グループ名の物理項目は環境ごとのテーブル設定から特定する。
+function getMailGroupField(siteId) {
+    const site = Array.from(items.GetSite(siteId))[0];
+    const columns = Array.from(site?.SiteSettings?.Columns ?? [])
+        .filter(column => column.LabelText === "グループ名");
+    if (columns.length !== 1 || !/^Class[A-Z]$/.test(columns[0].ColumnName)) {
+        throw new Error("メール通知設定の「グループ名」を分類項目として1つ設定してください");
+    }
+    return columns[0].ColumnName;
+}
+
+// グループ指定がある固定組織だけ、分類項目の保存値も検索条件にする。
+function getMailRecipients(organizationCode, fixedGroup = "") {
     const field = MAIL_SETTING_FIELDS.organizationCode;
+    const siteId = getNotificationSiteId("notifyRecipients");
+    const groupField = fixedGroup === "" ? null : getMailGroupField(siteId);
 
     const data = {
         View: {
@@ -485,27 +501,28 @@ function getMailRecipients(organizationCode) {
                 [field]: "ExactMatch"
             }
         }
+    };
+    if (groupField) {
+        data.View.ColumnFilterHash[groupField] = JSON.stringify([fixedGroup]);
+        data.View.ColumnFilterSearchTypes[groupField] = "ExactMatchMultiple";
     }
 
-    const records = Array.from(items.Get(
-        getNotificationSiteId("notifyRecipients"),
-        JSON.stringify(data)
-    ));
-
-    for (const record of records) {
-        const rawValue = record.DescriptionA;
-        const convertedValue = String(rawValue ?? "");
-    }
-
-    return records
+    // 分類フィルターに加え、取得結果も保存値で照合する。
+    const records = Array.from(items.Get(siteId, JSON.stringify(data)))
         .filter(record =>
-            String(record[field] ?? "") === String(organizationCode)
-        )
-        .map(record => ({
-            organizationCode: String(record[field] ?? ""),
-            notificationUsers: String(record[MAIL_SETTING_FIELDS.notificationUsers] ?? ""),
-            emailAddresses: String(record[MAIL_SETTING_FIELDS.emailAddresses] ?? "")
-        }));
+            String(record[field] ?? "") === String(organizationCode) &&
+            (!groupField || String(record[groupField] ?? "") === fixedGroup)
+        );
+
+    if (groupField && records.length === 0) {
+        throw new Error(`固定組織の指定グループに一致するメール通知設定が見つかりません（組織コード: ${organizationCode}、グループ: ${fixedGroup}）`);
+    }
+
+    return records.map(record => ({
+        organizationCode: String(record[field] ?? ""),
+        notificationUsers: String(record[MAIL_SETTING_FIELDS.notificationUsers] ?? ""),
+        emailAddresses: String(record[MAIL_SETTING_FIELDS.emailAddresses] ?? "")
+    }));
 }
 
 function parseNotificationUsers(value) {
@@ -723,8 +740,9 @@ function getTargetRecipientAddresses(rule, tenshoCode, target) {
 
     const addresses = [];
 
+    const fixedGroup = targetType === "FIXED_ORGANIZATION" ? target.fixedGroup : "";
     for (const organizationCode of organizationCodes) {
-        const mailRecipients = getMailRecipients(organizationCode);
+        const mailRecipients = getMailRecipients(organizationCode, fixedGroup);
 
         context.Log(
             `組織: ${organizationCode} / 宛先区分: ${addressType} / ` +

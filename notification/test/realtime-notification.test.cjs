@@ -1,5 +1,7 @@
 /**
  * 変更履歴
+ * 2026/12/03
+ * ・固定組織のグループ絞り込みと従来の宛先取得を検証
  * 2026/12/02
  * ・SS保存ログの関数名と呼び出し順、スキップ時の停止位置を検証
  * ・共通SSロガーへの保存依頼とログレベルを確認
@@ -86,6 +88,9 @@ function execute(code, input) {
                     return [];
                 }
                 events.push(['getSite', id]);
+                if (id === (input.lookupSiteIds ?? devSiteIds).notifyRecipients) {
+                    return [{ SiteSettings: { Columns: input.mailColumns ?? [] } }];
+                }
                 if (id === (input.context?.SiteId ?? 310910)) return input.missingMainSite ? [] : [{SiteSettings:{Columns:input.mainColumns || []}}];
                 if (input.labelLookupError) throw new Error('表示名の取得エラー');
                 return input.noTargetSite ? [] : [{ SiteSettings: { Columns: [{
@@ -105,6 +110,7 @@ function execute(code, input) {
                 if (!query) return input.rules.filter(rule => rule.ResultId === id);
                 const view = JSON.parse(query).View;
                 if (id === 727689 && input.ignoreGmFilter) return input.gmMappings;
+                if (id === ids.notifyRecipients && input.ignoreMailFilter) return input.mail;
                 // 分類項目の検索が効かず、別ルールの条件も返る状況を再現する。
                 if (input.ignoreConditionRuleFilter && id === 843614 && view.ColumnFilterHash.ClassA !== undefined) {
                     return input.conditions;
@@ -642,7 +648,7 @@ test('通知対象の親ID分類検索も先頭200件からの取りこぼしを
     };
     createNotificationContext(sandbox);
     vm.runInContext(source, sandbox);
-    assert.equal(JSON.stringify(sandbox.getNotificationTargets(12)), '[{"group":"グリッドサービスG","addressType":"To","targetType":""}]');
+    assert.equal(JSON.stringify(sandbox.getNotificationTargets(12)), '[{"group":"グリッドサービスG","addressType":"To","targetType":"","fixedGroup":""}]');
 });
 
 const serviceGroups = [
@@ -1554,3 +1560,92 @@ for (const [name, configure, level, expected] of [
         }
     });
 }
+
+function fixedGroupFixture() {
+    const input = fixture();
+    input.targets[0] = { ClassA: '10', ClassB: '1014797', ClassC: 'To', ClassD: 'FIXED_ORGANIZATION', ClassE: 'equipment' };
+    input.mailColumns = [{ ColumnName: 'ClassJ', LabelText: 'グループ名' }];
+    input.mail = [
+        { DescriptionB: '1014797', ClassJ: 'equipment', ClassZ: '["1","2"]', DescriptionA: 'a@example.invalid' },
+        { DescriptionB: '1014797', ClassJ: 'construction', ClassZ: '["3","4"]' },
+        { DescriptionB: '1014797', ClassJ: 'equipment-old', ClassZ: '["5"]' },
+        { DescriptionB: '1015247', ClassJ: 'equipment', ClassZ: '["6"]' },
+        { DescriptionB: '1014797', ClassZ: '["7"]' }
+    ];
+    return input;
+}
+
+test('固定組織のグループを保存値で完全一致し、検索結果に混在しても他グループ・他組織を除外する', () => {
+    const input = fixedGroupFixture();
+    input.ignoreMailFilter = true;
+    const result = execute(source, input);
+    assert.equal(result.error, undefined);
+    const lookup = result.events.find(([type, id]) => type === 'get' && id === 809267);
+    assert.deepEqual(JSON.parse(lookup[2]).View, {
+        ColumnFilterHash: { DescriptionB: '1014797', ClassJ: '["equipment"]' },
+        ColumnFilterSearchTypes: { DescriptionB: 'ExactMatch', ClassJ: 'ExactMatchMultiple' }
+    });
+    assert.ok(logs(result).includes('To: [User1],[User2],a@example.invalid'));
+    assert.ok(displayedMessages(result)[0][0].startsWith('【テスト】'));
+    assert.ok(!result.events.some(([type]) => type === 'newNotification' || type === 'send'));
+});
+
+test('固定組織でグループが空欄・未設定なら従来どおり組織コードだけで検索する', () => {
+    for (const value of ['', undefined, null]) {
+        const input = fixedGroupFixture();
+        input.targets[0].ClassE = value;
+        input.mailColumns = [];
+        const result = execute(source, input);
+        assert.equal(result.error, undefined);
+        const lookup = result.events.find(([type, id]) => type === 'get' && id === 809267);
+        assert.deepEqual(JSON.parse(lookup[2]).View.ColumnFilterHash, { DescriptionB: '1014797' });
+        assert.ok(!result.events.some(([type, id]) => type === 'getSite' && id === 809267));
+        assert.ok(logs(result).includes('To: [User1],[User2],a@example.invalid,[User3],[User4],[User5],[User7]'));
+    }
+});
+
+test('固定組織のグループに一致しなければ、Ccの場合でも他グループへ送信しない', () => {
+    const input = fixedGroupFixture();
+    input.testMode = false;
+    input.ignoreMailFilter = true;
+    input.targets[0].ClassC = 'Cc';
+    input.targets[0].ClassE = '設備グループ'; // 保存値 equipment とは異なる表示名
+    input.targets.unshift({ ClassA: '10', ClassB: '1014797', ClassC: 'To', ClassD: 'FIXED_ORGANIZATION' });
+    const result = execute(source, input);
+    assert.match(result.error, /固定組織.*グループ.*見つかりません/);
+    assert.ok(!result.events.some(([type]) => type === 'newNotification' || type === 'send'));
+});
+
+test('メール通知設定のグループ名が未設定または重複していれば、絞り込みを省略しない', () => {
+    for (const columns of [[], [
+        { ColumnName: 'ClassJ', LabelText: 'グループ名' },
+        { ColumnName: 'ClassK', LabelText: 'グループ名' }
+    ]]) {
+        const input = fixedGroupFixture();
+        input.mailColumns = columns;
+        input.testMode = false;
+        const result = execute(source, input);
+        assert.match(result.error, /メール通知設定.*グループ名/);
+        assert.ok(!result.events.some(([type]) => type === 'newNotification' || type === 'send'));
+    }
+});
+
+test('店所連動の客サ・グリサ・GMは通知対象ClassEの値を参照しない', () => {
+    for (const group of ['お客さまサービスグループ', 'グリッドサービスG']) {
+        const input = fixture();
+        input.targets[0].ClassB = group;
+        input.targets[0].ClassE = 'equipment';
+        input.organizations[0].ClassC = group;
+        const result = execute(source, input);
+        assert.equal(result.error, undefined);
+        const lookup = result.events.find(([type, id]) => type === 'get' && id === 809267);
+        assert.deepEqual(JSON.parse(lookup[2]).View.ColumnFilterHash, { DescriptionB: 'ORG1' });
+        assert.ok(logs(result).some(line => line.startsWith('To: [User1]')));
+    }
+    const input = gmFixture();
+    input.targets[0].ClassE = 'equipment';
+    const result = execute(source, input);
+    assert.equal(result.error, undefined);
+    assert.ok(logs(result).some(line => line.startsWith('To: [Group')));
+    assert.ok(!result.events.some(([type, id]) => (type === 'get' || type === 'getSite') && id === 809267));
+});
