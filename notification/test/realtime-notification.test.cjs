@@ -1,6 +1,7 @@
 /**
  * 変更履歴
  * 2026/12/03
+ * ・条件判定関数名が共通SSログに出ないことを検証
  * ・固定組織のグループ絞り込みと従来の宛先取得を検証
  * 2026/12/02
  * ・SS保存ログの関数名と呼び出し順、スキップ時の停止位置を検証
@@ -1539,15 +1540,16 @@ for (const [name, configure, level, expected] of [
         assert.equal(log.level, level);
         const steps = [
             'sendRealtimeNotification', 'readNotificationChanges', 'getCandidateNotificationRules',
-            'matchesNotificationRule', 'processNotificationRule', 'getNotificationTargets',
+            'processNotificationRule', 'getNotificationTargets',
             'createNotificationRecipients', 'createNotificationMessage', 'sendNotification'
         ];
         const trace = log.detail.split('\n')
             .filter(line => line.includes('[info]'))
             .map(line => line.trim().split(' ').at(-1))
             .filter(name => steps.includes(name));
-        const stepCount = !input.rules.length ? 3 : !input.targets.length ? 6 : steps.length;
+        const stepCount = !input.rules.length ? 3 : !input.targets.length ? 5 : steps.length;
         assert.deepEqual(trace, steps.slice(0, stepCount));
+        assert.doesNotMatch(log.detail, /\[info\][^\n]* matchesNotificationRule$/m);
         assert.ok(log.detail.split('\n').some(line => line.includes('[' + level + ']') && line.includes(expected)));
         assert.doesNotMatch(log.detail, /test@example\.invalid|件名の具体値|本文の具体値/);
         if (input.sendThrows) {
