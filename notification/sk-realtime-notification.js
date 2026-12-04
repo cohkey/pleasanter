@@ -1,6 +1,7 @@
 /**
  * 変更履歴
  * 2026/12/04
+ * ・成立ルールの通知対象未設定をSSログにエラーとして記録
  * ・通知エラーを更新後イベント内で処理し、画面通知と詳細ログを分ける
  * 2026/12/03
  * ・候補ごとに繰り返される条件判定関数名のログを削除
@@ -1060,8 +1061,8 @@ function processNotificationRule(rule, isTestMode, logger, state) {
     const notificationTargets = getNotificationTargets(rule.ResultId, logger);
 
     if (notificationTargets.length === 0) {
-        logNotificationResult(logger, "warn", logger
-            ? `通知対象が未設定のためスキップ（通知ID: ${rule.Title}）`
+        logNotificationResult(logger, "error", logger
+            ? `通知対象が未設定のためスキップ（通知ID: ${state.ruleId}、段階: ${state.stage}）`
             : "通知対象が未設定のためスキップ");
         showNotificationError(state, "通知先が設定されていません。" + NOTIFICATION_SETTINGS_CONTACT, logger);
         return;
