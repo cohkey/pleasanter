@@ -6,12 +6,16 @@ on:
       - 'notification/**'
       - 'site-id-map/site-id-map.js'
       - 'scripts-log/serverScriptLogger.js'
+      - 'scripts-log/clientScript*.js'
+      - 'scripts-log/test/clientScriptRunner.test.js'
       - '.github/workflows/notification-checks.yml'
   push:
     paths:
       - 'notification/**'
       - 'site-id-map/site-id-map.js'
       - 'scripts-log/serverScriptLogger.js'
+      - 'scripts-log/clientScript*.js'
+      - 'scripts-log/test/clientScriptRunner.test.js'
       - '.github/workflows/notification-checks.yml'
   workflow_dispatch:
 
@@ -31,6 +35,8 @@ jobs:
         run: node --check notification/sk-realtime-notification.js
       - name: Run notification regression tests
         run: node --test notification/test/realtime-notification.test.cjs
+      - name: Run script log regression tests
+        run: node --test scripts-log/test/clientScriptRunner.test.js
       - name: Verify tests detect broken rule isolation
         run: node notification/test/check-rule-scope-regression.cjs
       - name: Verify tests detect broken GM scope
