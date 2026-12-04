@@ -1,3 +1,8 @@
+/**
+ * 変更履歴
+ * 2026/12/04
+ * ・SSエラーを取り込んだ更新操作ログの保存レベルを検証
+ */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -107,6 +112,7 @@ function createClientContext(options) {
         console: context.console,
         consoleErrors: consoleErrors,
         sessionStorage: sessionStorage,
+        hiddenLog: hiddenLog,
         setRecordId(value) {
             currentRecordId = value;
         }
@@ -224,7 +230,46 @@ test('existing update batching still saves as update', async function () {
         'update'
     );
     assert.equal(browser.apiCreates[0].data.NumHash.NumB, 726277);
+    assert.equal(browser.apiCreates[0].data.ClassHash.ClassB, 'info');
 });
+
+for (const [name, useHiddenLog, marker, level] of [
+    ['Ajax応答', false, '  [error] [15:49:17 / +4919ms / Δ309ms] 通知処理エラー', 'error'],
+    ['画面のLog項目', true, '  [error] [15:49:17 / ＋4919ms / Δ309ms] 通知処理エラー', 'error'],
+    ['警告と本文中の文字列', false, '  [warn] [15:49:17 / ＋4919ms / Δ309ms] 設定を確認\n[error] という本文', 'info']
+]) {
+    test(`SS取り込み時の操作ログ保存レベル: ${name}`, async function () {
+        const browser = createClientContext({ recordId: 726277 });
+        const serverLog = [
+            '----- 開始: SSイベント: after-update -----',
+            marker,
+            '[info] [15:49:17 / ＋4920ms / Δ1ms] after-update処理を終了します',
+            '----- 終了: SSイベント: after-update -----'
+        ].join(useHiddenLog ? '\r\n' : '\n');
+
+        await browser.api.runClientEvent('before_send_Update', [], {
+            deferToNextLoad: true,
+            nextOperationName: 'update'
+        });
+        if (useHiddenLog) {
+            browser.hiddenLog.value = serverLog;
+        } else {
+            browser.console.log(serverLog);
+        }
+        await browser.api.runClientEvent('on_editor_load', [], {
+            includePendingClientLog: true,
+            includeServerLog: true,
+            operationName: 'screen-open'
+        });
+
+        assert.equal(browser.apiCreates.length, 1);
+        const saved = browser.apiCreates[0].data;
+        assert.equal(saved.DescriptionHash.DescriptionA, 'update');
+        assert.equal(saved.ClassHash.ClassB, level);
+        assert.match(saved.Title, new RegExp(` / ${level} / `));
+        assert.ok(saved.DescriptionHash.DescriptionB.includes(marker));
+    });
+}
 
 test('create saves on the first editor load when the real ID is already set', async function () {
     const createdRecordId = 726278;

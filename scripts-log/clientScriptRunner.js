@@ -7,6 +7,8 @@
  * - common/logger に getClientSiteId / getClientRecordId / getClientUserId / getClientDeptId が定義されている
  *
  * 変更履歴:
+ * 2026/12/04
+ * ・SSエラーのレベルを取り込み先の操作ログに反映する。
  * - 2026-08-24: operationName / includeServerLog を追加し、SS画面表示系ログをCS側の1操作ログへ集約できるようにした。
  * - 2026-08-26: SSログをCSイベント開始前の独立ブロックとして取り込み、CSログの階層に混ざらないようにした。
  * - 2026-08-26: SS統合時のconsole出力順を詳細ログと合わせ、SS/CSイベント境界を明確化した。
@@ -506,7 +508,7 @@ function detectPendingClientLogLabel(pendingLogs, options) {
  * SS側で runEvent(..., { deferToClient: true }) を使った画面表示系ログを、
  * CS側の on_editor_load などで1操作ログに束ねるための処理。
  * SSログはすでに時刻・階層を持つため、CS loggerのinfo/groupでは包まずに
- * rawブロックとして先頭へ追加する。
+ * rawブロックとして先頭へ追加する。SSのエラー行は保存レベルにも反映する。
  *
  * @param {ClientScriptLogger} logger ロガー
  * @param {Object} options ログオプション
@@ -534,6 +536,11 @@ function appendServerLogToClientLogger(logger, options) {
 
     const serverLogDetail = serverLogs.join('\n');
     const serverLogLabel = options.serverLogLabel || detectServerLogLabel(serverLogDetail);
+
+    // 本文中の文字列と区別するため、SSロガーの時刻付き接頭辞を照合する。
+    if (/^[ \t]*\[error\] \[\d{2}:\d{2}:\d{2} \/ [＋+]\d+ms \/ Δ\d+ms\] /m.test(serverLogDetail)) {
+        logger.raiseLevel('error');
+    }
 
     logger.details.push('===== 開始: ' + serverLogLabel + ' =====');
     logger.details.push(serverLogDetail);
