@@ -1,6 +1,8 @@
 /**
  * 変更履歴
  * 2026/12/04
+ * ・通知先未設定時の専用文言と、他の設定エラーの担当者案内を検証
+ * ・通知対象未設定がCSへの集約設定でもSSのエラーログに残ることを検証
  * ・通知の画面エラー、後続業務の継続、送信結果とログ障害を確認
  * 2026/12/03
  * ・条件判定関数名が共通SSログに出ないことを検証
@@ -158,7 +160,7 @@ function execute(code, input) {
                     if (input.otherStepThrows) throw new Error('通知以外のエラー');
                     logger.info('後続処理の記録');
                 } }
-            ], { logSiteId: 4321, enableConsoleLog: false });
+            ], { logSiteId: 4321, enableConsoleLog: false, deferToClient: input.deferToClient });
         } else {
             sandbox.sendRealtimeNotification();
         }
@@ -1535,7 +1537,7 @@ test('共通スクリプト未登録時は原因を示し、送信しない', ()
 for (const [name, configure, level, expected] of [
     ['テスト送信', () => {}, 'info', 'TESTモードのため実際のメールは送信していません'],
     ['送信成功', f => { f.testMode = false; }, 'info', 'リアルタイム通知の送信成功'],
-    ['通知対象なし', f => { f.targets = []; }, 'warn', '通知対象が未設定のためスキップ'],
+    ['通知対象なし', f => { f.targets = []; }, 'error', '通知対象が未設定のためスキップ'],
     ['親ルールなし', f => { f.rules = []; }, 'warn', '通知ルールが見つかりません: 10'],
     ['送信失敗', f => { f.testMode = false; f.sendResult = false; }, 'error', 'リアルタイム通知の送信失敗'],
     ['送信時の例外', f => { f.testMode = false; f.sendThrows = true; }, 'error', '通知処理エラー: 送信API例外']
@@ -1671,13 +1673,16 @@ test('店所連動の客サ・グリサ・GMは通知対象ClassEの値を参照
 });
 
 const genericNotificationError = '通知処理でエラーが発生しました。システム担当者に連絡してください。';
+const missingRecipientMessage = '通知先が設定されていないため、依頼メールを送信できませんでした。';
 
 for (const [name, configure, expected, diagnostic] of [
     ['条件不成立', f => { f.conditions[0].DescriptionB = '不成立'; }, null, null],
     ['正常なTEST', () => {}, null, null],
-    ['通知対象なし', f => { f.targets = []; }, '通知先が設定されていません。', '通知対象が未設定'],
-    ['対象組織なし', f => { f.organizations = []; }, '店所に対応する通知先組織が見つかりません。', '宛先取得・生成'],
-    ['メール通知設定なし', f => { f.mail = []; }, 'メール通知設定が見つかりません。', '宛先取得・生成'],
+    ['通知対象なし', f => { f.targets = []; }, missingRecipientMessage, '通知対象が未設定'],
+    ['通知対象グループが空欄', f => { f.targets[0].ClassB = ''; }, missingRecipientMessage, '通知対象グループが未設定'],
+    ['To未指定', f => { f.targets[0].ClassC = 'Cc'; }, missingRecipientMessage, 'Toの通知先がありません'],
+    ['対象組織なし', f => { f.organizations = []; }, '店所に対応する通知先組織が見つかりません。システム担当者に確認してください。', '宛先取得・生成'],
+    ['メール通知設定なし', f => { f.mail = []; }, 'メール通知設定が見つかりません。システム担当者に確認してください。', '宛先取得・生成'],
     ['実行時例外', f => { f.data = '{不正JSON'; }, genericNotificationError, '変更情報取得']
 ]) {
     test(`通知の画面表示と更新後業務の継続: ${name}`, () => {
@@ -1687,9 +1692,7 @@ for (const [name, configure, expected, diagnostic] of [
         const result = execute(source, input);
         assert.equal(result.thrown, undefined);
         const errors = displayedMessages(result).filter(([, level]) => level === 'alert-error');
-        assert.deepEqual(errors, expected
-            ? [[expected === genericNotificationError ? expected : expected + 'システム担当者に確認してください。', 'alert-error']]
-            : []);
+        assert.deepEqual(errors, expected ? [[expected, 'alert-error']] : []);
         if (expected || name === '条件不成立') {
             assert.ok(!displayedMessages(result).some(([, level]) => level === 'alert-information'));
         } else {
@@ -1737,14 +1740,27 @@ test('通知エラーのロガーが失敗しても診断と画面表示を試�
     assert.match(result.events.find(([type]) => type === 'saveLog')[1].detail, /後続処理の記録/);
 });
 
-test('同じ対象未設定エラーは複数ルールで発生しても画面には1回表示する', () => {
+test('通知対象未設定はCS集約時も通知ID別にSSのエラーログへ残し、画面には1回表示する', () => {
     const input = fixture();
+    input.useServerLogger = true;
+    input.deferToClient = true;
     input.targets = [];
+    input.rules[0].Title = 'N001';
     input.rules.push({ ...input.rules[0], ResultId: 11, Title: 'N011' });
     input.conditions.push({ ...input.conditions[0], ClassA: '11' });
     const result = execute(source, input);
-    assert.deepEqual(displayedMessages(result), [['通知先が設定されていません。システム担当者に確認してください。', 'alert-error']]);
-    assert.ok(logs(result).some(line => line.includes('成立2件')));
+    assert.deepEqual(displayedMessages(result), [[missingRecipientMessage, 'alert-error']]);
+    assert.ok(!result.events.some(([type]) => ['response', 'newNotification', 'send'].includes(type)));
+    const savedLogs = result.events.filter(([type]) => type === 'saveLog');
+    assert.equal(savedLogs.length, 1);
+    const saved = savedLogs[0][1];
+    assert.equal(saved.level, 'error');
+    const errors = saved.detail.split('\n').filter(line => line.includes('[error]'));
+    assert.equal(errors.length, 2);
+    assert.match(errors[0], /通知対象が未設定.*通知ID: N001、段階: 通知対象取得/);
+    assert.match(errors[1], /通知対象が未設定.*通知ID: N011、段階: 通知対象取得/);
+    assert.match(saved.detail, /成立2件/);
+    assert.match(saved.detail, /後続処理の記録/);
 });
 
 test('設定不足のTo候補と有効なTo候補が混在しても、従来どおり有効な宛先を使う', () => {

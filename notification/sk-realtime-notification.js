@@ -1,6 +1,8 @@
 /**
  * 変更履歴
  * 2026/12/04
+ * ・通知先未設定の画面表示は、未送信の理由だけを案内
+ * ・成立ルールの通知対象未設定をSSログにエラーとして記録
  * ・通知エラーを更新後イベント内で処理し、画面通知と詳細ログを分ける
  * 2026/12/03
  * ・候補ごとに繰り返される条件判定関数名のログを削除
@@ -74,12 +76,13 @@ let notificationConditionLogBuffer = null;
 
 const NOTIFICATION_ERROR_MESSAGE = "通知処理でエラーが発生しました。システム担当者に連絡してください。";
 const NOTIFICATION_SETTINGS_CONTACT = "システム担当者に確認してください。";
+const NOTIFICATION_RECIPIENT_NOT_CONFIGURED = "通知先が設定されていないため、依頼メールを送信できませんでした。";
 
 class NotificationConfigurationError extends Error {
-    constructor(detail, userMessage) {
+    constructor(detail, userMessage, { contactRequired = true } = {}) {
         super(detail);
         this.name = "NotificationConfigurationError";
-        this.userMessage = userMessage + NOTIFICATION_SETTINGS_CONTACT;
+        this.userMessage = contactRequired ? userMessage + NOTIFICATION_SETTINGS_CONTACT : userMessage;
     }
 }
 
@@ -737,7 +740,8 @@ function getTargetRecipientAddresses(rule, tenshoCode, target, missingToSettings
         throw new NotificationConfigurationError(`通知対象区分が不正です: ${targetType ?? ""}`, "通知先の区分が正しく設定されていません。");
     }
     if (!groupCode) {
-        throw new NotificationConfigurationError("通知対象グループが未設定です", "通知先が設定されていません。");
+        throw new NotificationConfigurationError("通知対象グループが未設定です",
+            NOTIFICATION_RECIPIENT_NOT_CONFIGURED, { contactRequired: false });
     }
 
     const isGm = Object.prototype.hasOwnProperty.call(NOTIFICATION_GM_CATEGORIES, groupCode);
@@ -812,8 +816,10 @@ function createNotificationRecipients(rule, tenshoCode, notificationTargets, log
     removeDuplicateRecipients(recipients);
 
     if (recipients.To.length === 0) {
+        const missingSettings = [...missingToSettings].join("");
         throw new NotificationConfigurationError("Toの通知先がありません",
-            [...missingToSettings].join("") || "通知先が設定されていません。");
+            missingSettings || NOTIFICATION_RECIPIENT_NOT_CONFIGURED,
+            { contactRequired: Boolean(missingSettings) });
     }
 
     return recipients;
@@ -1060,10 +1066,10 @@ function processNotificationRule(rule, isTestMode, logger, state) {
     const notificationTargets = getNotificationTargets(rule.ResultId, logger);
 
     if (notificationTargets.length === 0) {
-        logNotificationResult(logger, "warn", logger
-            ? `通知対象が未設定のためスキップ（通知ID: ${rule.Title}）`
+        logNotificationResult(logger, "error", logger
+            ? `通知対象が未設定のためスキップ（通知ID: ${state.ruleId}、段階: ${state.stage}）`
             : "通知対象が未設定のためスキップ");
-        showNotificationError(state, "通知先が設定されていません。" + NOTIFICATION_SETTINGS_CONTACT, logger);
+        showNotificationError(state, NOTIFICATION_RECIPIENT_NOT_CONFIGURED, logger);
         return;
     }
 
