@@ -1,5 +1,7 @@
 /**
  * 変更履歴
+ * 2026/12/04
+ * ・通知の画面エラー、後続業務の継続、送信結果とログ障害を確認
  * 2026/12/03
  * ・条件判定関数名が共通SSログに出ないことを検証
  * ・固定組織のグループ絞り込みと従来の宛先取得を検証
@@ -67,7 +69,7 @@ const serverLoggerSource = fs.readFileSync(path.join(__dirname, '../../scripts-l
 
 function execute(code, input) {
     const events = [];
-    const notification = { Send() { events.push(['send', { ...this, Send: undefined }]); if (input.sendThrows) throw new Error('送信API例外'); return input.sendResult; } };
+    const notification = { Send() { events.push(['send', { ...this, Send: undefined }]); if (input.sendThrows || input.sendThrowsAt === events.filter(([type]) => type === 'send').length) throw new Error('送信API例外'); return input.sendResult; } };
     const sandbox = {
         model: input.model,
         context: {
@@ -147,15 +149,27 @@ function execute(code, input) {
         }
         if (input.useServerLogger) {
             vm.runInContext(serverLoggerSource, sandbox);
+            if (input.failErrorLog) {
+                vm.runInContext('ScriptLogger.prototype.error = function () { throw new Error("ログ書き込み失敗"); };', sandbox);
+            }
             sandbox.runEvent(sandbox.context, 'after-update', [
                 { name: 'sendRealtimeNotification', label: 'リアルタイム通知', action: sandbox.sendRealtimeNotification },
-                { name: 'anotherStep', label: '後続処理', action: logger => logger.info('後続処理の記録') }
+                { name: 'anotherStep', label: '後続処理', action: logger => {
+                    if (input.otherStepThrows) throw new Error('通知以外のエラー');
+                    logger.info('後続処理の記録');
+                } }
             ], { logSiteId: 4321, enableConsoleLog: false });
         } else {
             sandbox.sendRealtimeNotification();
         }
     } catch (e) { error = e.message; }
-    return JSON.parse(JSON.stringify({ events, error }));
+    const thrown = error;
+    // 既存の検証は画面に出さない診断のエラー内容を確認する。
+    if (!input.useServerLogger && !error) {
+        const failure = events.find(([type, text]) => type === 'log' && text.startsWith('通知処理エラー: '));
+        error = failure?.[1].split('\n')[0].slice('通知処理エラー: '.length);
+    }
+    return JSON.parse(JSON.stringify({ events, error, thrown }));
 }
 
 function logs(result) { return result.events.filter(e => e[0] === 'log').map(e => e[1]); }
@@ -802,7 +816,7 @@ for (const debugEnabled of [false, true]) {
         input.organizations = [];
         const result = execute(source, input);
         assert.equal(result.error, 'Toの通知先がありません');
-        assert.ok(logs(result).includes('通知処理エラー: Toの通知先がありません'));
+        assert.ok(logs(result).some(line => line.startsWith('通知処理エラー: Toの通知先がありません')));
         assert.deepEqual(summary(result), ['----- 通知処理中断: 候補1件 / 成立1件 / 不成立0件 / 未完了0件 -----']);
     });
 }
@@ -851,7 +865,7 @@ test('不成立ログが後続の成立ルールに混入しない', () => {
     assert.ok(!logs(result).some(line => /通知ID: N001|FROM_TO|比較値: 20kV/.test(line)));
 });
 
-test('条件評価の例外を同じオブジェクトで再送出し、ログバッファを復元する', () => {
+test('条件評価の例外を通知内で処理し、ログバッファを復元する', () => {
     const sandbox = engine();
     sandbox.context.UserData = { notificationData: '{"changedFields":{"status":{}}}' };
     const recorded = [];
@@ -860,9 +874,9 @@ test('条件評価の例外を同じオブジェクトで再送出し、ログ�
     sandbox.getCandidateNotificationRules = () => [{ ResultId: 10, Title: 'ERR' }];
     sandbox.getNotificationConditions = () => [condition('TO', '0100')];
     sandbox.evaluateConditions = () => { throw original; };
-    assert.throws(() => sandbox.sendRealtimeNotification(), e => e === original);
+    assert.doesNotThrow(() => sandbox.sendRealtimeNotification());
     assert.equal(vm.runInContext('notificationConditionLogBuffer', sandbox), null);
-    assert.ok(recorded.includes('通知処理エラー: 評価例外'));
+    assert.ok(recorded.some(line => line.startsWith('通知処理エラー: 評価例外')));
 });
 
 function gmFixture() {
@@ -1117,7 +1131,7 @@ for (const mode of ['TEST', 'PRODUCTION', 'true', 'false', '', 0, 1, null, undef
         input.testMode = mode;
         const result = execute(source, input);
         assert.match(result.error, /通知送信モードが不正/);
-        assert.deepEqual(displayedMessages(result), []);
+        assert.deepEqual(displayedMessages(result), [['通知の送信モードが正しく設定されていません。システム担当者に確認してください。', 'alert-error']]);
         assert.ok(!result.events.some(e => ['get', 'getSite', 'send', 'newNotification'].includes(e[0])));
         assert.ok(logs(result).some(line => line.startsWith('通知処理エラー:')));
     });
@@ -1136,7 +1150,8 @@ for (const mode of ['TEST', 'PRODUCTION']) {
             input.testMode = mode === 'TEST';
             configure(input);
             const result = execute(source, input);
-            assert.deepEqual(displayedMessages(result), []);
+            assert.deepEqual(displayedMessages(result).map(([, css]) => css),
+                name === '条件不成立' ? [] : ['alert-error']);
             assert.ok(!result.events.some(e => ['send', 'newNotification', 'getSite'].includes(e[0])));
         });
     }
@@ -1206,7 +1221,8 @@ test('PRODUCTIONのSend例外では成功表示せず、従来どおり中断す
     input.sendThrows = true;
     const result = execute(source, input);
     assert.equal(result.error, '送信API例外');
-    assert.deepEqual(displayedMessages(result), []);
+    assert.deepEqual(displayedMessages(result), [['通知処理でエラーが発生しました。システム担当者に連絡してください。', 'alert-error']]);
+    assert.ok(logs(result).some(line => line.includes('送信結果: 不明')));
     assert.ok(logs(result).some(line => line.startsWith('通知処理エラー:')));
 });
 
@@ -1323,7 +1339,7 @@ for (const referenced of [true,false]) {
         const result=execute(source,input);
         if(referenced) {
             assert.match(result.error,/表示名が重複/);
-            assert.deepEqual(displayedMessages(result),[]);
+            assert.deepEqual(displayedMessages(result).map(([, css]) => css), ['alert-error']);
         } else assert.equal(bodyText(result),'001');
     });
 }
@@ -1334,7 +1350,7 @@ for(const rows of [[],[{SiteId:999,ResultId:501,Title:'別サイト'}],[{SiteId:
         const result=execute(source,input);
         assert.match(result.error,/リンク先を取得できません/);
         assert.ok(!result.events.some(e=>['send','newNotification'].includes(e[0])));
-        assert.deepEqual(displayedMessages(result),[]);
+        assert.deepEqual(displayedMessages(result).map(([, css]) => css), ['alert-error']);
     });
 }
 
@@ -1391,7 +1407,7 @@ test('本文置換失敗・設定取得不可ではTESTの受付も表示しな�
     const input=bodyFixture();input.missingMainSite=true;input.rules[0].DescriptionC='[案件名]';
     const result=execute(source,input);
     assert.match(result.error,/項目設定を取得できません/);
-    assert.deepEqual(displayedMessages(result),[]);
+    assert.deepEqual(displayedMessages(result).map(([, css]) => css), ['alert-error']);
 });
 
 test('PRODUCTIONへ渡す本文が置換済みで、通知条件を再評価しない',()=>{
@@ -1423,7 +1439,7 @@ test('複数選択に配列でないJSONを渡したら本文を送らない',()
     const input=bodyFixture();input.mainColumns[1].MultipleSelections=true;input.model.ClassA='{}';input.rules[0].DescriptionC='[店所]';
     const result=execute(source,input);
     assert.match(result.error,/複数選択の値が不正/);
-    assert.deepEqual(displayedMessages(result),[]);
+    assert.deepEqual(displayedMessages(result).map(([, css]) => css), ['alert-error']);
 });
 
 test('静的選択肢にない保存値は値を維持し、勝手に別の選択肢へ置き換えない',()=>{
@@ -1522,7 +1538,7 @@ for (const [name, configure, level, expected] of [
     ['通知対象なし', f => { f.targets = []; }, 'warn', '通知対象が未設定のためスキップ'],
     ['親ルールなし', f => { f.rules = []; }, 'warn', '通知ルールが見つかりません: 10'],
     ['送信失敗', f => { f.testMode = false; f.sendResult = false; }, 'error', 'リアルタイム通知の送信失敗'],
-    ['送信時の例外', f => { f.testMode = false; f.sendThrows = true; }, 'error', 'Error: 送信API例外']
+    ['送信時の例外', f => { f.testMode = false; f.sendThrows = true; }, 'error', '通知処理エラー: 送信API例外']
 ]) {
     test(`SSイベントへのログ記録: ${name}`, () => {
         const input = fixture();
@@ -1555,7 +1571,9 @@ for (const [name, configure, level, expected] of [
         if (input.sendThrows) {
             assert.match(log.detail, /通知処理中断/);
             assert.equal(log.detail.split('Error: 送信API例外').length - 1, 1);
-            assert.doesNotMatch(log.detail, /後続処理の記録/);
+            assert.match(log.detail, /後続処理の記録/);
+            assert.match(log.detail, /段階: 送信API呼び出し.*通知ID:.*送信結果: 不明/);
+            assert.ok(!result.events.some(([type]) => type === 'response'));
         } else {
             assert.match(log.detail, /通知処理終了/);
             assert.match(log.detail, /後続処理の記録/);
@@ -1650,4 +1668,108 @@ test('店所連動の客サ・グリサ・GMは通知対象ClassEの値を参照
     assert.equal(result.error, undefined);
     assert.ok(logs(result).some(line => line.startsWith('To: [Group')));
     assert.ok(!result.events.some(([type, id]) => (type === 'get' || type === 'getSite') && id === 809267));
+});
+
+const genericNotificationError = '通知処理でエラーが発生しました。システム担当者に連絡してください。';
+
+for (const [name, configure, expected, diagnostic] of [
+    ['条件不成立', f => { f.conditions[0].DescriptionB = '不成立'; }, null, null],
+    ['正常なTEST', () => {}, null, null],
+    ['通知対象なし', f => { f.targets = []; }, '通知先が設定されていません。', '通知対象が未設定'],
+    ['対象組織なし', f => { f.organizations = []; }, '店所に対応する通知先組織が見つかりません。', '宛先取得・生成'],
+    ['メール通知設定なし', f => { f.mail = []; }, 'メール通知設定が見つかりません。', '宛先取得・生成'],
+    ['実行時例外', f => { f.data = '{不正JSON'; }, genericNotificationError, '変更情報取得']
+]) {
+    test(`通知の画面表示と更新後業務の継続: ${name}`, () => {
+        const input = fixture();
+        input.useServerLogger = true;
+        configure(input);
+        const result = execute(source, input);
+        assert.equal(result.thrown, undefined);
+        const errors = displayedMessages(result).filter(([, level]) => level === 'alert-error');
+        assert.deepEqual(errors, expected
+            ? [[expected === genericNotificationError ? expected : expected + 'システム担当者に確認してください。', 'alert-error']]
+            : []);
+        if (expected || name === '条件不成立') {
+            assert.ok(!displayedMessages(result).some(([, level]) => level === 'alert-information'));
+        } else {
+            assert.equal(displayedMessages(result).length, 1);
+        }
+        assert.ok(!result.events.some(([type]) => ['response', 'send', 'newNotification'].includes(type)));
+        const savedLog = result.events.find(([type]) => type === 'saveLog')[1];
+        assert.match(savedLog.detail, /後続処理の記録/);
+        if (diagnostic) assert.ok(savedLog.detail.includes(diagnostic));
+    });
+}
+
+test('GM対応表が空なら具体的なメッセージを出し、TESTでは送信しない', () => {
+    const input = gmFixture();
+    input.useServerLogger = true;
+    input.gmMappings = [];
+    const result = execute(source, input);
+    assert.deepEqual(displayedMessages(result), [['店所に対応するGM通知先が見つかりません。システム担当者に確認してください。', 'alert-error']]);
+    assert.ok(!result.events.some(([type]) => ['response', 'send', 'newNotification'].includes(type)));
+    assert.match(result.events.find(([type]) => type === 'saveLog')[1].detail, /段階: 宛先取得・生成.*通知ID:/);
+});
+
+test('通知外のSS例外には共通イベントの既存応答が適用される', () => {
+    const input = fixture();
+    input.useServerLogger = true;
+    input.otherStepThrows = true;
+    input.conditions[0].DescriptionB = '不成立';
+    const result = execute(source, input);
+    assert.deepEqual(displayedMessages(result), []);
+    assert.deepEqual(result.events.filter(([type]) => type === 'response'), [
+        ['response', 'Message', 'after-update処理中にエラーが発生しました。管理者に連絡してください。']
+    ]);
+    assert.match(result.events.find(([type]) => type === 'saveLog')[1].detail, /通知以外のエラー/);
+});
+
+test('通知エラーのロガーが失敗しても診断と画面表示を試み、後続業務へ戻る', () => {
+    const input = fixture();
+    input.useServerLogger = true;
+    input.data = '{不正JSON';
+    input.failErrorLog = true;
+    const result = execute(source, input);
+    assert.equal(result.thrown, undefined);
+    assert.deepEqual(displayedMessages(result), [[genericNotificationError, 'alert-error']]);
+    assert.ok(logs(result).some(line => line.includes('通知ログの記録に失敗') && line.includes('SyntaxError')));
+    assert.match(result.events.find(([type]) => type === 'saveLog')[1].detail, /後続処理の記録/);
+});
+
+test('同じ対象未設定エラーは複数ルールで発生しても画面には1回表示する', () => {
+    const input = fixture();
+    input.targets = [];
+    input.rules.push({ ...input.rules[0], ResultId: 11, Title: 'N011' });
+    input.conditions.push({ ...input.conditions[0], ClassA: '11' });
+    const result = execute(source, input);
+    assert.deepEqual(displayedMessages(result), [['通知先が設定されていません。システム担当者に確認してください。', 'alert-error']]);
+    assert.ok(logs(result).some(line => line.includes('成立2件')));
+});
+
+test('設定不足のTo候補と有効なTo候補が混在しても、従来どおり有効な宛先を使う', () => {
+    const input = fixture();
+    input.targets.unshift({ ...input.targets[0], ClassB: '組織の対応なし' });
+    const result = execute(source, input);
+    assert.deepEqual(displayedMessages(result).map(([, css]) => css), ['alert-information']);
+    assert.ok(logs(result).some(line => line === 'To: [User1],test@example.invalid'));
+});
+
+test('送信結果不明のルールは再送せず、前の成功結果を保ったまま後続の通知を中断する', () => {
+    const input = fixture();
+    input.useServerLogger = true;
+    input.testMode = false;
+    input.sendThrowsAt = 2;
+    for (const id of [11, 12]) {
+        input.rules.push({ ...input.rules[0], ResultId: id, Title: `N${id}` });
+        input.conditions.push({ ...input.conditions[0], ClassA: String(id) });
+        input.targets.push({ ...input.targets[0], ClassA: String(id) });
+    }
+    const result = execute(source, input);
+    assert.deepEqual(displayedMessages(result).map(([, css]) => css), ['alert-information', 'alert-error']);
+    assert.equal(result.events.filter(([type]) => type === 'send').length, 2);
+    const log = result.events.find(([type]) => type === 'saveLog')[1].detail;
+    assert.match(log, /通知ID: N11.*送信結果: 不明/);
+    assert.match(log, /未完了1件/);
+    assert.match(log, /後続処理の記録/);
 });

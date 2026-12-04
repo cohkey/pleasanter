@@ -1,5 +1,7 @@
 /**
  * 変更履歴
+ * 2026/12/04
+ * ・通知エラーを更新後イベント内で処理し、画面通知と詳細ログを分ける
  * 2026/12/03
  * ・候補ごとに繰り返される条件判定関数名のログを削除
  * ・固定組織の宛先をグループ名の保存値で絞り込み
@@ -34,7 +36,7 @@ function getNotificationSiteId(siteKey) {
 
     const siteId = getSiteIdMap(context)[siteKey];
     if (!Number.isSafeInteger(siteId) || siteId <= 0) {
-        throw new Error(`通知のサイトIDが未設定または不正です: ${siteKey}`);
+        throw new NotificationConfigurationError(`通知のサイトIDが未設定または不正です: ${siteKey}`, "通知に必要なテーブルが設定されていません。");
     }
     return siteId;
 }
@@ -61,7 +63,7 @@ const NOTIFICATION_TEST_MODE = true;
 
 function getNotificationTestMode() {
     if (typeof NOTIFICATION_TEST_MODE !== "boolean") {
-        throw new Error("通知送信モードが不正です。NOTIFICATION_TEST_MODE に true または false を設定してください");
+        throw new NotificationConfigurationError("通知送信モードが不正です。NOTIFICATION_TEST_MODE に true または false を設定してください", "通知の送信モードが正しく設定されていません。");
     }
     return NOTIFICATION_TEST_MODE;
 }
@@ -70,11 +72,40 @@ function getNotificationTestMode() {
 const NOTIFICATION_DEBUG = false;
 let notificationConditionLogBuffer = null;
 
+const NOTIFICATION_ERROR_MESSAGE = "通知処理でエラーが発生しました。システム担当者に連絡してください。";
+const NOTIFICATION_SETTINGS_CONTACT = "システム担当者に確認してください。";
+
+class NotificationConfigurationError extends Error {
+    constructor(detail, userMessage) {
+        super(detail);
+        this.name = "NotificationConfigurationError";
+        this.userMessage = userMessage + NOTIFICATION_SETTINGS_CONTACT;
+    }
+}
+
+function showNotificationError(state, message, logger) {
+    if (state.shownErrors.has(message)) return;
+    state.shownErrors.add(message);
+    try {
+        context.AddMessage(message, "alert-error");
+    } catch (error) {
+        logNotificationResult(logger, "error", `通知エラーメッセージの表示に失敗: ${error?.stack || error}`);
+    }
+}
+
 function logNotificationResult(logger, level, message) {
     if (logger) {
-        logger[level](message);
-    } else {
+        try {
+            logger[level](message);
+            return;
+        } catch (error) {
+            message += `\n通知ログの記録に失敗: ${error?.stack || error}`;
+        }
+    }
+    try {
         context.Log(message);
+    } catch {
+        // 診断出力の失敗で更新後の業務処理を中断しない。
     }
 }
 
@@ -207,7 +238,7 @@ function parseFromToComparison(value) {
     const values = value.split(",").map(part => part.trim());
 
     if (values.length !== 2 || values.some(part => part === "")) {
-        throw new Error(`FROM_TOの比較値が不正です（変更前,変更後を指定）: ${value}`);
+        throw new NotificationConfigurationError(`FROM_TOの比較値が不正です（変更前,変更後を指定）: ${value}`, "通知条件の比較値が正しく設定されていません。");
     }
 
     return values;
@@ -220,7 +251,7 @@ function parseMultipleComparisonValues(value, operator) {
     const values = value.split(",").map(part => part.trim());
 
     if (values.length < 2 || values.some(part => part === "")) {
-        throw new Error(`${operator}の比較値が不正です（カンマ区切りで2個以上の値を指定）: ${value}`);
+        throw new NotificationConfigurationError(`${operator}の比較値が不正です（カンマ区切りで2個以上の値を指定）: ${value}`, "通知条件の比較値が正しく設定されていません。");
     }
 
     return values;
@@ -240,7 +271,7 @@ function evaluateCondition(condition, changedFields) {
     const columnName = fieldMap[field];
 
     if (!columnName) {
-        throw new Error(`未対応の対象項目: ${field}`);
+        throw new NotificationConfigurationError(`未対応の対象項目: ${field}`, "通知条件の対象項目が正しく設定されていません。");
     }
 
     const change = changedFields[field];
@@ -302,7 +333,7 @@ function evaluateCondition(condition, changedFields) {
                 Number(newValue) <= Number(value);
 
         default:
-            throw new Error(`未対応の判定方法: ${operator}`);
+            throw new NotificationConfigurationError(`未対応の判定方法: ${operator}`, "通知条件の判定方法が正しく設定されていません。");
     }
 }
 
@@ -424,7 +455,7 @@ function getOrganizationCodes(tenshoCode, groupCode) {
 function getGmGroupAddresses(tenshoCode, category) {
     const store = String(tenshoCode ?? "");
     if (!store) {
-        throw new Error("GM検索の店所コードが未設定です");
+        throw new NotificationConfigurationError("GM検索の店所コードが未設定です", "店所が設定されていません。");
     }
 
     const fields = GM_MAPPING_FIELDS;
@@ -446,7 +477,7 @@ function getGmGroupAddresses(tenshoCode, category) {
         String(record[fields.category]) === category
     );
     if (matched.length === 0) {
-        throw new Error(`GM対応がありません（店所: ${store} / 区分: ${category}）`);
+        throw new NotificationConfigurationError(`GM対応がありません（店所: ${store} / 区分: ${category}）`, "店所に対応するGM通知先が見つかりません。");
     }
 
     const addresses = matched.map(record => {
@@ -456,11 +487,11 @@ function getGmGroupAddresses(tenshoCode, category) {
         if (!["string", "number"].includes(typeof rawId) ||
             !/^\d+(?:\.0+)?$/.test(String(rawId).trim()) || !Number.isInteger(groupId) ||
             groupId <= 0 || groupId > 2147483647) {
-            throw new Error(`GMグループIDが不正です: ${rawId}`);
+            throw new NotificationConfigurationError(`GMグループIDが不正です: ${rawId}`, "GM通知先が正しく設定されていません。");
         }
         const groupCode = String(record[fields.groupCode] ?? "");
         if (!/^GM[^\s,;\[\]]+$/.test(groupCode)) {
-            throw new Error(`GMグループコードが不正です: ${groupCode}`);
+            throw new NotificationConfigurationError(`GMグループコードが不正です: ${groupCode}`, "GM通知先が正しく設定されていません。");
         }
         logNotificationDebug(
             `GM: ${record[fields.groupName] ?? ""} / コード: ${groupCode} / GroupId: ${groupId}`
@@ -482,7 +513,7 @@ function getMailGroupField(siteId) {
     const columns = Array.from(site?.SiteSettings?.Columns ?? [])
         .filter(column => column.LabelText === "グループ名");
     if (columns.length !== 1 || !/^Class[A-Z]$/.test(columns[0].ColumnName)) {
-        throw new Error("メール通知設定の「グループ名」を分類項目として1つ設定してください");
+        throw new NotificationConfigurationError("メール通知設定の「グループ名」を分類項目として1つ設定してください", "メール通知設定のグループ名が正しく設定されていません。");
     }
     return columns[0].ColumnName;
 }
@@ -516,7 +547,7 @@ function getMailRecipients(organizationCode, fixedGroup = "") {
         );
 
     if (groupField && records.length === 0) {
-        throw new Error(`固定組織の指定グループに一致するメール通知設定が見つかりません（組織コード: ${organizationCode}、グループ: ${fixedGroup}）`);
+        throw new NotificationConfigurationError(`固定組織の指定グループに一致するメール通知設定が見つかりません（組織コード: ${organizationCode}、グループ: ${fixedGroup}）`, "指定したグループのメール通知設定が見つかりません。");
     }
 
     return records.map(record => ({
@@ -534,7 +565,7 @@ function parseNotificationUsers(value) {
     const userIds = JSON.parse(String(value));
 
     if (!Array.isArray(userIds)) {
-        throw new Error("通知先ユーザの形式が不正です");
+        throw new NotificationConfigurationError("通知先ユーザの形式が不正です", "通知先ユーザが正しく設定されていません。");
     }
 
     return userIds.map(id => String(id).trim())
@@ -555,7 +586,7 @@ function parseMailAddresses(value) {
     for (const address of addresses) {
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
             context.Log(`不正なメールアドレス: ${JSON.stringify(address)}`);
-            throw new Error("メールアドレスの形式が不正です。");
+            throw new NotificationConfigurationError("メールアドレスの形式が不正です。", "通知先のメールアドレスが正しく設定されていません。");
         }
     }
 
@@ -693,27 +724,27 @@ function matchesNotificationRule(rule, changedFields) {
 /**
  * 通知対象のグループから、組織ごとの送信先を解決する。
  */
-function getTargetRecipientAddresses(rule, tenshoCode, target) {
+function getTargetRecipientAddresses(rule, tenshoCode, target, missingToSettings) {
     const groupCode = target.group;
     const addressType = target.addressType;
 
     if (!["To", "Cc", "Bcc"].includes(addressType)) {
-        throw new Error(`宛先区分が不正です: ${addressType}`);
+        throw new NotificationConfigurationError(`宛先区分が不正です: ${addressType}`, "通知先の宛先区分が正しく設定されていません。");
     }
 
     const targetType = target.targetType;
     if (!NOTIFICATION_TARGET_TYPES.includes(targetType)) {
-        throw new Error(`通知対象区分が不正です: ${targetType ?? ""}`);
+        throw new NotificationConfigurationError(`通知対象区分が不正です: ${targetType ?? ""}`, "通知先の区分が正しく設定されていません。");
     }
     if (!groupCode) {
-        throw new Error("通知対象グループが未設定です");
+        throw new NotificationConfigurationError("通知対象グループが未設定です", "通知先が設定されていません。");
     }
 
     const isGm = Object.prototype.hasOwnProperty.call(NOTIFICATION_GM_CATEGORIES, groupCode);
     const isFixed = FIXED_ORGANIZATION_CODES.includes(groupCode);
     if (targetType === "GM") {
         if (!isGm || isFixed) {
-            throw new Error(`GMの対象グループが不正です: ${groupCode}`);
+            throw new NotificationConfigurationError(`GMの対象グループが不正です: ${groupCode}`, "GMの通知先グループが正しく設定されていません。");
         }
         const addresses = getGmGroupAddresses(tenshoCode, NOTIFICATION_GM_CATEGORIES[groupCode]);
         context.Log(`店所: ${tenshoCode} / GM: ${groupCode} / 宛先: ${JSON.stringify(addresses)}`);
@@ -723,13 +754,13 @@ function getTargetRecipientAddresses(rule, tenshoCode, target) {
     let organizationCodes;
     if (targetType === "FIXED_ORGANIZATION") {
         if (!isFixed || isGm) {
-            throw new Error(`固定組織の許可コードにありません: ${groupCode}`);
+            throw new NotificationConfigurationError(`固定組織の許可コードにありません: ${groupCode}`, "固定組織の通知先が正しく設定されていません。");
         }
         organizationCodes = [groupCode];
         context.Log(`固定組織: ${groupCode} / 宛先区分: ${addressType}`);
     } else {
         if (isGm || isFixed) {
-            throw new Error(`店所連動組織の対象グループが不正です: ${groupCode}`);
+            throw new NotificationConfigurationError(`店所連動組織の対象グループが不正です: ${groupCode}`, "店所連動組織の通知先が正しく設定されていません。");
         }
         organizationCodes = getOrganizationCodes(tenshoCode, groupCode);
         context.Log(
@@ -740,9 +771,15 @@ function getTargetRecipientAddresses(rule, tenshoCode, target) {
 
     const addresses = [];
 
+    if (addressType === "To" && organizationCodes.length === 0) {
+        missingToSettings.add("店所に対応する通知先組織が見つかりません。");
+    }
     const fixedGroup = targetType === "FIXED_ORGANIZATION" ? target.fixedGroup : "";
     for (const organizationCode of organizationCodes) {
         const mailRecipients = getMailRecipients(organizationCode, fixedGroup);
+        if (addressType === "To" && mailRecipients.length === 0) {
+            missingToSettings.add("メール通知設定が見つかりません。");
+        }
 
         context.Log(
             `組織: ${organizationCode} / 宛先区分: ${addressType} / ` +
@@ -766,15 +803,17 @@ function createNotificationRecipients(rule, tenshoCode, notificationTargets, log
         Bcc: []
     };
 
+    const missingToSettings = new Set();
     for (const target of notificationTargets) {
-        const addresses = getTargetRecipientAddresses(rule, tenshoCode, target);
+        const addresses = getTargetRecipientAddresses(rule, tenshoCode, target, missingToSettings);
         recipients[target.addressType].push(...addresses);
     }
 
     removeDuplicateRecipients(recipients);
 
     if (recipients.To.length === 0) {
-        throw new Error("Toの通知先がありません");
+        throw new NotificationConfigurationError("Toの通知先がありません",
+            [...missingToSettings].join("") || "通知先が設定されていません。");
     }
 
     return recipients;
@@ -861,7 +900,7 @@ function getNotificationBodyFields(template) {
     const columns = Array.from(site.SiteSettings.Columns);
     for (const label of labels) {
         const matching = columns.filter(column => column.LabelText === label);
-        if (matching.length > 1) throw new Error(`通知本文の項目表示名が重複しています: ${label}`);
+        if (matching.length > 1) throw new NotificationConfigurationError(`通知本文の項目表示名が重複しています: ${label}`, "通知本文で指定した項目名が重複しています。");
         if (matching.length === 1) values.set(label, getNotificationFieldText(matching[0]));
     }
     return values;
@@ -875,7 +914,7 @@ function renderNotificationTemplate(template, templateValues, bodyFields) {
     return String(template ?? "").replace(pattern, (match, key, label) => {
         if (bodyFields && label !== undefined) return bodyFields.has(label) ? bodyFields.get(label) : match;
         if (!Object.prototype.hasOwnProperty.call(templateValues, key)) {
-            throw new Error(`未定義の置換項目: ${key}`);
+            throw new NotificationConfigurationError(`未定義の置換項目: ${key}`, "通知文面に未設定の置換項目があります。");
         }
         return templateValues[key];
     });
@@ -965,7 +1004,7 @@ function getNotificationTargetLabel(targets) {
 /**
  * TESTは受付表示のみ、PRODUCTIONは既存の通知APIで送信する。
  */
-function sendNotification(rule, recipients, message, targets, isTestMode = getNotificationTestMode(), logger) {
+function sendNotification(rule, recipients, message, targets, isTestMode, logger, state) {
     logger?.info("sendNotification");
     context.Log(`To: ${recipients.To}`);
     context.Log(`Cc: ${recipients.Cc}`);
@@ -975,7 +1014,7 @@ function sendNotification(rule, recipients, message, targets, isTestMode = getNo
 
     // 呼出側の引数が不正でもPRODUCTION扱いにしない。
     if (typeof isTestMode !== "boolean") {
-        throw new Error("通知送信モードが不正です。true または false を指定してください");
+        throw new NotificationConfigurationError("通知送信モードが不正です。true または false を指定してください", "通知の送信モードが正しく設定されていません。");
     }
     const targetLabel = getNotificationTargetLabel(targets);
     if (isTestMode) {
@@ -990,6 +1029,7 @@ function sendNotification(rule, recipients, message, targets, isTestMode = getNo
         return;
     }
 
+    state.stage = "送信準備";
     const notification = notifications.New();
 
     notification.Type = 1;
@@ -999,19 +1039,23 @@ function sendNotification(rule, recipients, message, targets, isTestMode = getNo
     notification.Title = message.subject;
     notification.Body = message.body;
 
-    if (notification.Send()) {
+    state.stage = "送信API呼び出し";
+    const sent = notification.Send();
+    state.stage = "送信結果通知";
+    if (sent) {
         logNotificationResult(logger, "info", `リアルタイム通知の送信成功（通知ID: ${rule.Title}）`);
         context.AddMessage(`${targetLabel}宛に依頼メールを送信しました。`, 'alert-information');
     } else {
-        logNotificationResult(logger, "error", `リアルタイム通知の送信失敗（通知ID: ${rule.Title}）`);
-        context.AddMessage(`${targetLabel}宛の依頼メールの送信に失敗しました。`, 'alert-error');
+        logNotificationResult(logger, "error", `sendRealtimeNotification / リアルタイム通知の送信失敗（通知ID: ${rule.Title}、Send=false）`);
+        showNotificationError(state, `${targetLabel}宛の依頼メールの送信に失敗しました。`, logger);
     }
 }
 
 /**
  * 条件が成立したルールの通知対象を取得し、通知を処理する。
  */
-function processNotificationRule(rule, isTestMode, logger) {
+function processNotificationRule(rule, isTestMode, logger, state) {
+    state.stage = "通知対象取得";
     logger?.info("processNotificationRule");
     const notificationTargets = getNotificationTargets(rule.ResultId, logger);
 
@@ -1019,30 +1063,36 @@ function processNotificationRule(rule, isTestMode, logger) {
         logNotificationResult(logger, "warn", logger
             ? `通知対象が未設定のためスキップ（通知ID: ${rule.Title}）`
             : "通知対象が未設定のためスキップ");
+        showNotificationError(state, "通知先が設定されていません。" + NOTIFICATION_SETTINGS_CONTACT, logger);
         return;
     }
 
     context.Log(`通知対象: ${JSON.stringify(notificationTargets)}`);
 
     const tenshoCode = String(model.ClassD ?? "");
+    state.stage = "宛先取得・生成";
     const recipients = createNotificationRecipients(rule, tenshoCode, notificationTargets, logger);
+    state.stage = "件名・本文生成";
     const message = createNotificationMessage(rule, tenshoCode, logger);
 
-    sendNotification(rule, recipients, message, notificationTargets, isTestMode, logger);
+    state.stage = "通知準備";
+    sendNotification(rule, recipients, message, notificationTargets, isTestMode, logger, state);
 }
 
 /**
  * 変更情報を起点に候補ルールを判定し、成立した通知を処理する。
  */
 function sendRealtimeNotification(logger) {
-    logger?.info("sendRealtimeNotification");
+    const state = { stage: "初期化", ruleId: "", shownErrors: new Set() };
     let candidateCount = 0;
     let matchedCount = 0;
     let unmatchedCount = 0;
     let interrupted = false;
 
     try {
+        logger?.info("sendRealtimeNotification");
         const isTestMode = getNotificationTestMode();
+        state.stage = "変更情報取得";
         const changedFields = readNotificationChanges(logger);
 
         if (!changedFields) {
@@ -1055,23 +1105,35 @@ function sendRealtimeNotification(logger) {
             return;
         }
 
+        state.stage = "候補取得";
         const notificationRules = getCandidateNotificationRules(changedFieldNames, logger);
         candidateCount = notificationRules.length;
 
         for (const rule of notificationRules) {
+            state.stage = "条件判定";
+            state.ruleId = String(rule.Title || rule.ResultId || "");
             if (matchesNotificationRule(rule, changedFields)) {
                 matchedCount++;
                 if (logger) logger.info(`通知条件成立（通知ID: ${rule.Title}）`);
-                processNotificationRule(rule, isTestMode, logger);
+                processNotificationRule(rule, isTestMode, logger, state);
             } else {
                 unmatchedCount++;
             }
         }
     } catch (error) {
         interrupted = true;
-        // loggerがある場合、スタックは呼び出し元のrunEventが記録する。
-        if (!logger) context.Log(`通知処理エラー: ${error.message}`);
-        throw error;
+        const detail = error?.message || String(error);
+        const resultUnknown = state.stage === "送信API呼び出し";
+        logNotificationResult(logger, "error",
+            `通知処理エラー: ${detail}\nsendRealtimeNotification / 段階: ${state.stage}` +
+            (state.ruleId ? ` / 通知ID: ${state.ruleId}` : "") +
+            (resultUnknown ? " / 送信結果: 不明" : "") +
+            (error?.stack ? `\n${error.stack}` : "")
+        );
+        const userMessage = error instanceof NotificationConfigurationError
+            ? error.userMessage : NOTIFICATION_ERROR_MESSAGE;
+        showNotificationError(state, userMessage, logger);
+        // 通知だけ中断し、更新後イベントの後続業務ステップに制御を返す。
     } finally {
         const pending = interrupted ? ` / 未完了${candidateCount - matchedCount - unmatchedCount}件` : "";
         logNotificationResult(logger, "info",
