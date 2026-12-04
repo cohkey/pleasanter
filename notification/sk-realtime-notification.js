@@ -3,6 +3,7 @@
  * 2026/12/04
  * ・通知エラーを更新後イベント内で処理し、画面通知と詳細ログを分ける
  * 2026/12/03
+ * ・候補ごとに繰り返される条件判定関数名のログを削除
  * ・固定組織の宛先をグループ名の保存値で絞り込み
  * 2026/12/02
  * ・主要な通知関数の入口を共通SSログに記録
@@ -680,8 +681,7 @@ function getCandidateNotificationRules(changedFieldNames, logger) {
 /**
  * ルールに紐づく条件を取得し、判定結果を記録する。
  */
-function matchesNotificationRule(rule, changedFields, logger) {
-    logger?.info("matchesNotificationRule");
+function matchesNotificationRule(rule, changedFields) {
     const previousBuffer = notificationConditionLogBuffer;
     const messages = [];
     notificationConditionLogBuffer = messages;
@@ -1112,7 +1112,7 @@ function sendRealtimeNotification(logger) {
         for (const rule of notificationRules) {
             state.stage = "条件判定";
             state.ruleId = String(rule.Title || rule.ResultId || "");
-            if (matchesNotificationRule(rule, changedFields, logger)) {
+            if (matchesNotificationRule(rule, changedFields)) {
                 matchedCount++;
                 if (logger) logger.info(`通知条件成立（通知ID: ${rule.Title}）`);
                 processNotificationRule(rule, isTestMode, logger, state);
