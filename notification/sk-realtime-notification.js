@@ -1,6 +1,7 @@
 /**
  * 変更履歴
  * 2026/12/07
+ * ・NOT_INで空欄を除外できるようにする
  * ・関数コメントの行末の句点を整理
  * 2026/12/04
  * ・通知先未設定の画面表示は、未送信の理由だけを案内
@@ -250,7 +251,7 @@ function parseFromToComparison(value) {
 }
 
 /**
- * IN・NOT_INの比較値を2個以上の空でない文字列に分解する
+ * IN・NOT_INの比較値を検証し、NOT_INでは明示指定の "" を空欄として扱う
  */
 function parseMultipleComparisonValues(value, operator) {
     const values = value.split(",").map(part => part.trim());
@@ -259,7 +260,7 @@ function parseMultipleComparisonValues(value, operator) {
         throw new NotificationConfigurationError(`${operator}の比較値が不正です（カンマ区切りで2個以上の値を指定）: ${value}`, "通知条件の比較値が正しく設定されていません。");
     }
 
-    return values;
+    return operator === "NOT_IN" ? values.map(part => part === '""' ? "" : part) : values;
 }
 
 function evaluateCondition(condition, changedFields) {

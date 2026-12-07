@@ -1,5 +1,7 @@
 /**
  * 変更履歴
+ * 2026/12/07
+ * ・NOT_INの空欄指定と既存の比較値検証を確認
  * 2026/12/04
  * ・通知先未設定時の専用文言と、他の設定エラーの担当者案内を検証
  * ・通知対象未設定がCSへの集約設定でもSSのエラーログに残ることを検証
@@ -446,7 +448,7 @@ for (const operator of ['IN', 'NOT_IN']) {
         });
     }
 
-    for (const value of [undefined, null, '', ' ', '6kV', ' 6kV ', ',', '6kV, ', ',20kV', '6kV,,20kV', '6kV,20kV,', '6kV;20kV']) {
+    for (const value of [undefined, null, '', ' ', '6kV', ' 6kV ', ',', '6kV, ', ',20kV', '6kV,,20kV', '6kV,20kV,', '6kV;20kV', ',6kV,20kV', '""']) {
         test(`${operator}: 設定エラー ${JSON.stringify(value)}`, () => {
             const c = condition(operator, value, 'denatsu');
             const ss = engine({ ClassE: '' });
@@ -506,6 +508,25 @@ for (const operator of ['IN', 'NOT_IN']) {
         assert.ok(ruleLogs(result, 'N001').includes('条件成立: true'));
     });
 }
+
+for (const [target, matches] of [['', false], [null, false], ['6kV', false], ['20kV', false], ['60kV', true]]) {
+    test(`NOT_IN: 空欄の明示指定とFROM_TOのAND / 電圧${JSON.stringify(target)}`, () => {
+        const input = mixedRuleFixture();
+        input.rules = [input.rules[0]];
+        input.model.ClassE = target;
+        input.conditions = [condition('FROM_TO', '0000,0100'), condition('NOT_IN', ' "" ,6kV,20kV', 'denatsu')];
+
+        const result = execute(source, input);
+        assert.equal(result.error, undefined);
+        assert.equal(hasMessage(result), matches);
+    });
+}
+
+test('IN: 二重引用符2文字はそのまま比較する', () => {
+    const comparison = condition('IN', '"",6kV,20kV', 'denatsu');
+    assert.equal(engine({ ClassE: '' }).evaluateCondition(comparison, {}), false);
+    assert.equal(engine({ ClassE: '""' }).evaluateCondition(comparison, {}), true);
+});
 
 
 function sampleLogFixture() {
