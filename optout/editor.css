@@ -161,18 +161,15 @@
     color: transparent;
 }
 
-.mado-subsection :is(
-    #Results_ClassDField, #Results_ClassFField, #Results_ClassGField, #Results_ClassHField,
-    #Results_ClassIField, #Results_ClassKField, #Results_ClassWField
-) {
+.mado-subsection [data-mado-input-width="wide"] {
     --mado-input-width: none;
 }
 
-.mado-subsection :is(#Results_ClassEField, #Results_ClassJField, [id^="Results_Date"]) {
+.mado-subsection :is([data-mado-input-width="compact"], [id$="Field"]:has(date-field)) {
     --mado-input-width: 180px;
 }
 
-.mado-subsection #Results_StatusField {
+.mado-subsection [data-mado-input-width="status"] {
     --mado-input-width: 160px;
 }
 
@@ -215,7 +212,7 @@
     white-space: nowrap;
 }
 
-.mado-subsection > [id^="Results_Check"] > .field-control {
+.mado-subsection > [id$="Field"]:has(.check-option) > .field-control {
     grid-column: 1 / -1;
 }
 
@@ -283,7 +280,7 @@
     appearance: auto;
 }
 
-.mado-demand-editor #SectionFields5:empty::after {
+.mado-demand-editor .mado-construction-section:empty::after {
     display: block;
     padding: 8px 0;
     color: #888;
