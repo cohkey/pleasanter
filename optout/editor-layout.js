@@ -4,18 +4,21 @@
 ・編集画面の既存項目をセクション内で業務別にまとめる。
 ・対象テーブルのサイトIDを設定箇所にまとめる。
 ・セクション名と項目の表示名で配置し、物理名への依存をなくす。
+・登録先のテーブルを画面から判定し、留意事項と支払期日の表示名に対応する。
 */
 (() => {
     'use strict';
 
-    const targetSiteId = '848090';
+    // Ajax遷移後も、スクリプトを読み込んだテーブル内に適用する。
+    const siteId = document.getElementById('SiteId')?.value;
+    if (!siteId) return;
     const rootSelector = '#FieldSetGeneral';
     const layout = [
         ['基本情報', [
             ['契約情報', 'mado-subsection-full mado-subsection-three-columns', ['ステータス', '契約主体', '申込種別']],
             ['需要者・地点情報', '', ['地点番号', '需要者名（発電者名）', '住所', '電話番号', 'メールアドレス']],
             ['請求先情報', '', ['請求先', '請求先（カナ）', '請求先の電話番号', '請求先のメールアドレス']],
-            ['工事・その他情報', 'mado-subsection-full mado-subsection-three-columns', ['工事希望', '工事希望年月日', '工事希望時間帯', '緊急要望', '同意事項', '完成期日']]
+            ['工事・その他情報', 'mado-subsection-full mado-subsection-three-columns', ['工事希望', '工事希望年月日', '工事希望時間帯', '留意事項', '同意事項', '支払期日']]
         ]],
         ['申込受付', [
             ['契約確認', 'mado-subsection-contract', ['契約状態', '関連契約', '同一住所・同一名義', '関連契約申込']],
@@ -56,7 +59,7 @@
 
     function arrangeEditor() {
         const root = document.querySelector(rootSelector);
-        if (!root || document.getElementById('SiteId')?.value !== targetSiteId) return;
+        if (!root || document.getElementById('SiteId')?.value !== siteId) return;
         root.classList.add('mado-demand-editor');
 
         const sectionIndex = indexByLabel(
