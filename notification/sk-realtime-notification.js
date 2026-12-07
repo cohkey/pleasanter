@@ -1,5 +1,7 @@
 /**
  * 変更履歴
+ * 2026/12/07
+ * ・関数コメントの行末の句点を整理
  * 2026/12/04
  * ・通知先未設定の画面表示は、未送信の理由だけを案内
  * ・成立ルールの通知対象未設定をSSログにエラーとして記録
@@ -234,8 +236,8 @@ function getNotificationConditions(ruleId) {
 }
 
 /**
- * FROM_TOの比較値を変更前・変更後の文字列に分解する。
- * 空値・区切り不足・区切り過多は通知条件の設定エラーとする。
+ * FROM_TOの比較値を変更前・変更後の文字列に分解する
+ * 空値・区切り不足・区切り過多は通知条件の設定エラーとする
  */
 function parseFromToComparison(value) {
     const values = value.split(",").map(part => part.trim());
@@ -248,7 +250,7 @@ function parseFromToComparison(value) {
 }
 
 /**
- * IN・NOT_INの比較値を2個以上の空でない文字列に分解する。
+ * IN・NOT_INの比較値を2個以上の空でない文字列に分解する
  */
 function parseMultipleComparisonValues(value, operator) {
     const values = value.split(",").map(part => part.trim());
@@ -453,7 +455,7 @@ function getOrganizationCodes(tenshoCode, groupCode) {
 }
 
 /**
- * 同じ店所・GM区分の全対応を取得する。客サの第一〜第三も区分「客サ」で登録する。
+ * 同じ店所・GM区分の全対応を取得する。客サの第一〜第三も区分「客サ」で登録する
  */
 function getGmGroupAddresses(tenshoCode, category) {
     const store = String(tenshoCode ?? "");
@@ -636,8 +638,8 @@ function removeDuplicateRecipients(recipients) {
 }
 
 /**
- * 更新前に保存した変更情報を読み取る。
- * 引き継ぎデータがない場合はnullを返す。
+ * 更新前に保存した変更情報を読み取る
+ * 引き継ぎデータがない場合はnullを返す
  */
 function readNotificationChanges(logger) {
     logger?.info("readNotificationChanges");
@@ -656,7 +658,7 @@ function readNotificationChanges(logger) {
 }
 
 /**
- * 変更された項目を起点に、有効な候補ルールを取得する。
+ * 変更された項目を起点に、有効な候補ルールを取得する
  */
 function getCandidateNotificationRules(changedFieldNames, logger) {
     logger?.info("getCandidateNotificationRules");
@@ -682,7 +684,7 @@ function getCandidateNotificationRules(changedFieldNames, logger) {
 }
 
 /**
- * ルールに紐づく条件を取得し、判定結果を記録する。
+ * ルールに紐づく条件を取得し、判定結果を記録する
  */
 function matchesNotificationRule(rule, changedFields) {
     const previousBuffer = notificationConditionLogBuffer;
@@ -725,7 +727,7 @@ function matchesNotificationRule(rule, changedFields) {
 }
 
 /**
- * 通知対象のグループから、組織ごとの送信先を解決する。
+ * 通知対象のグループから、組織ごとの送信先を解決する
  */
 function getTargetRecipientAddresses(rule, tenshoCode, target, missingToSettings) {
     const groupCode = target.group;
@@ -797,7 +799,7 @@ function getTargetRecipientAddresses(rule, tenshoCode, target, missingToSettings
 }
 
 /**
- * To・Cc・Bccを作成し、重複排除とToの必須チェックを行う。
+ * To・Cc・Bccを作成し、重複排除とToの必須チェックを行う
  */
 function createNotificationRecipients(rule, tenshoCode, notificationTargets, logger) {
     logger?.info("createNotificationRecipients");
@@ -826,7 +828,7 @@ function createNotificationRecipients(rule, tenshoCode, notificationTargets, log
 }
 
 /**
- * 更新API等のリクエストURLを流用せず、アプリ配下のレコード編集URLを作る。
+ * 更新API等のリクエストURLを流用せず、アプリ配下のレコード編集URLを作る
  */
 function getNotificationRecordUrl() {
     const contextRecordId = String(context.Id) !== String(context.SiteId) ? context.Id : "";
@@ -840,7 +842,7 @@ function getNotificationRecordUrl() {
 }
 
 /**
- * 選択項目は保存コードではなく表示名にする。リンク先は参照権限と所属サイトも確認する。
+ * 選択項目は保存コードではなく表示名にする。リンク先は参照権限と所属サイトも確認する
  */
 function getNotificationFieldText(column) {
     const rawValue = model[column.ColumnName];
@@ -893,7 +895,7 @@ function getNotificationFieldText(column) {
 }
 
 /**
- * 表示名と物理名の対応はメインテーブルから読む。存在しない括弧書きは本文に残す。
+ * 表示名と物理名の対応はメインテーブルから読む。存在しない括弧書きは本文に残す
  */
 function getNotificationBodyFields(template) {
     const labels = [...new Set((String(template ?? "").match(/\[[^\[\]{}\r\n]+\]/g) || [])
@@ -913,7 +915,7 @@ function getNotificationBodyFields(template) {
 }
 
 /**
- * 元のテンプレートを一度だけ走査し、埋め込んだ項目値を再解釈しない。
+ * 元のテンプレートを一度だけ走査し、埋め込んだ項目値を再解釈しない
  */
 function renderNotificationTemplate(template, templateValues, bodyFields) {
     const pattern = bodyFields ? /\{([^{}]+)\}|\[([^\[\]{}\r\n]+)\]/g : /\{([^{}]+)\}/g;
@@ -927,7 +929,7 @@ function renderNotificationTemplate(template, templateValues, bodyFields) {
 }
 
 /**
- * 更新後のレコードからメールの件名・本文を作成する。
+ * 更新後のレコードからメールの件名・本文を作成する
  */
 function createNotificationMessage(rule, tenshoCode, logger) {
     logger?.info("createNotificationMessage");
@@ -948,8 +950,8 @@ function createNotificationMessage(rule, tenshoCode, logger) {
 }
 
 /**
- * 店所連動は指定の名称に接頭語を付け、固定組織はClassBの表示名を使う。
- * 取得不能時は保存コードを対象名と推測せず、対象全体を表す文言にする。
+ * 店所連動は指定の名称に接頭語を付け、固定組織はClassBの表示名を使う
+ * 取得不能時は保存コードを対象名と推測せず、対象全体を表す文言にする
  */
 function getNotificationTargetLabel(targets) {
     const uniqueTargets = [...new Map(targets.map(target =>
@@ -1008,7 +1010,7 @@ function getNotificationTargetLabel(targets) {
 }
 
 /**
- * TESTは受付表示のみ、PRODUCTIONは既存の通知APIで送信する。
+ * TESTは受付表示のみ、PRODUCTIONは既存の通知APIで送信する
  */
 function sendNotification(rule, recipients, message, targets, isTestMode, logger, state) {
     logger?.info("sendNotification");
@@ -1058,7 +1060,7 @@ function sendNotification(rule, recipients, message, targets, isTestMode, logger
 }
 
 /**
- * 条件が成立したルールの通知対象を取得し、通知を処理する。
+ * 条件が成立したルールの通知対象を取得し、通知を処理する
  */
 function processNotificationRule(rule, isTestMode, logger, state) {
     state.stage = "通知対象取得";
@@ -1086,7 +1088,7 @@ function processNotificationRule(rule, isTestMode, logger, state) {
 }
 
 /**
- * 変更情報を起点に候補ルールを判定し、成立した通知を処理する。
+ * 変更情報を起点に候補ルールを判定し、成立した通知を処理する
  */
 function sendRealtimeNotification(logger) {
     const state = { stage: "初期化", ruleId: "", shownErrors: new Set() };

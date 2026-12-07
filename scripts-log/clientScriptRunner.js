@@ -6,7 +6,9 @@
  * - common/logger に ClientScriptLogger が定義されている
  * - common/logger に getClientSiteId / getClientRecordId / getClientUserId / getClientDeptId が定義されている
  *
- * 変更履歴:
+ * 変更履歴
+ * 2026/12/07
+ * ・関数コメントの行末の句点を整理
  * 2026/12/04
  * ・SSエラーのレベルを取り込み先の操作ログに反映する。
  * - 2026-08-24: operationName / includeServerLog を追加し、SS画面表示系ログをCS側の1操作ログへ集約できるようにした。
@@ -31,8 +33,8 @@ const preCapturedServerLogs = [];
 installPleasanterServerLogConsoleCapture();
 
 /**
- * クライアントイベント処理を実行する。
- * 戻り値が不要な通常イベント用。
+ * クライアントイベント処理を実行する
+ * 戻り値が不要な通常イベント用
  *
  * 例:
  * - 画面表示後
@@ -128,9 +130,9 @@ async function runClientEvent(eventName, steps, options) {
 }
 
 /**
- * 新規作成レスポンスをcreate操作ログとして保留する。
+ * 新規作成レスポンスをcreate操作ログとして保留する
  * 作成されたレコードIDとレスポンス内のSSログをargsから取得するため、
- * 画面の#Idやconsole出力順には依存しない。
+ * 画面の#Idやconsole出力順には依存しない
  *
  * 呼び出し例:
  * $p.events.before_set_Create = function (args) {
@@ -176,7 +178,7 @@ function runClientCreateEvent(args, options) {
 }
 
 /**
- * 通常イベントの1ステップを実行する。
+ * 通常イベントの1ステップを実行する
  *
  * @param {ClientScriptLogger} logger ロガー
  * @param {Object} step ステップ情報
@@ -206,10 +208,10 @@ async function runClientStep(logger, step) {
 }
 
 /**
- * true / false を返すCS検証イベントを実行する。
+ * true / false を返すCS検証イベントを実行する
  *
  * after_validate_Update のように、
- * return false で更新をキャンセルするイベント用。
+ * return false で更新をキャンセルするイベント用
  *
  * @param {string} eventName イベント名
  * @param {Array<Object>} steps 実行ステップ一覧
@@ -307,7 +309,7 @@ function runClientValidationEvent(eventName, steps, options, args) {
 }
 
 /**
- * 検証イベントの1ステップを実行する。
+ * 検証イベントの1ステップを実行する
  *
  * @param {ClientScriptLogger} logger ロガー
  * @param {Object} step ステップ情報
@@ -331,7 +333,7 @@ function runClientValidationStep(logger, step, args) {
 }
 
 /**
- * ClientScriptLogger を生成する。
+ * ClientScriptLogger を生成する
  *
  * @param {string} eventName イベント名
  * @param {Object} options ログオプション
@@ -357,8 +359,8 @@ function createClientEventLogger(eventName, options) {
 }
 
 /**
- * 保留中のcreate操作がある場合、作成済みレコードIDをログ対象に使用する。
- * #Idがまだ旧値の画面表示イベントは保存せず、実ID反映後のイベントまで保留する。
+ * 保留中のcreate操作がある場合、作成済みレコードIDをログ対象に使用する
+ * #Idがまだ旧値の画面表示イベントは保存せず、実ID反映後のイベントまで保留する
  *
  * @param {Object} options ログオプション
  * @returns {{options: Object, waitForCreatedRecord: boolean}} 作成遷移情報
@@ -406,8 +408,8 @@ function preparePendingCreateTransition(options) {
 }
 
 /**
- * 同一サイトで保留中のcreate操作を返す。
- * 作成直後は画面上のIDが旧値のため、ここではレコードIDを照合しない。
+ * 同一サイトで保留中のcreate操作を返す
+ * 作成直後は画面上のIDが旧値のため、ここではレコードIDを照合しない
  *
  * @param {string|number} sourceSiteId 実行元サイトID
  * @returns {Object|null} 保留中createログ
@@ -432,8 +434,8 @@ function findPendingCreateLog(sourceSiteId) {
 }
 
 /**
- * CSイベントの処理名を決定する。
- * 保留中のCSログを取り込む場合は、前操作から引き継いだ処理名を優先する。
+ * CSイベントの処理名を決定する
+ * 保留中のCSログを取り込む場合は、前操作から引き継いだ処理名を優先する
  *
  * @param {string} eventName イベント名
  * @param {Object} options ログオプション
@@ -452,7 +454,7 @@ function resolveClientEventProcessName(eventName, options) {
 }
 
 /**
- * 直前操作で保留したCSログをCSログに取り込む。
+ * 直前操作で保留したCSログをCSログに取り込む
  *
  * @param {ClientScriptLogger} logger ロガー
  * @param {Object} options ログオプション
@@ -483,7 +485,7 @@ function appendPendingClientLogToClientLogger(logger, options) {
 }
 
 /**
- * 保留CSログ取り込みブロックのラベルを決定する。
+ * 保留CSログ取り込みブロックのラベルを決定する
  *
  * @param {Array<Object>} pendingLogs 保留中CSログ
  * @param {Object} options ログオプション
@@ -504,11 +506,11 @@ function detectPendingClientLogLabel(pendingLogs, options) {
 }
 
 /**
- * Pleasanterが画面へ渡したSSログをCSログに取り込む。
+ * Pleasanterが画面へ渡したSSログをCSログに取り込む
  * SS側で runEvent(..., { deferToClient: true }) を使った画面表示系ログを、
- * CS側の on_editor_load などで1操作ログに束ねるための処理。
+ * CS側の on_editor_load などで1操作ログに束ねるための処理
  * SSログはすでに時刻・階層を持つため、CS loggerのinfo/groupでは包まずに
- * rawブロックとして先頭へ追加する。SSのエラー行は保存レベルにも反映する。
+ * rawブロックとして先頭へ追加する。SSのエラー行は保存レベルにも反映する
  *
  * @param {ClientScriptLogger} logger ロガー
  * @param {Object} options ログオプション
@@ -548,7 +550,7 @@ function appendServerLogToClientLogger(logger, options) {
 }
 
 /**
- * SSログ本文から取り込みブロックのラベルを決定する。
+ * SSログ本文から取り込みブロックのラベルを決定する
  *
  * @param {string} serverLog SSログ文字列
  * @returns {string} ブロックラベル
@@ -566,7 +568,7 @@ function detectServerLogLabel(serverLog) {
 }
 
 /**
- * SSログの改行をCSログ内で扱いやすい形へ揃える。
+ * SSログの改行をCSログ内で扱いやすい形へ揃える
  *
  * @param {string} text SSログ文字列
  * @returns {string} 正規化後のSSログ文字列
@@ -579,7 +581,7 @@ function normalizeServerLogText(text) {
 }
 
 /**
- * Pleasanterがhidden項目 Log に出力したSSログを取得する。
+ * Pleasanterがhidden項目 Log に出力したSSログを取得する
  *
  * @returns {string} SSログ文字列
  */
@@ -599,7 +601,7 @@ function getPleasanterServerLogText() {
 }
 
 /**
- * Pleasanter本体のdocument ready処理によるSSログのconsole再出力を抑止する。
+ * Pleasanter本体のdocument ready処理によるSSログのconsole再出力を抑止する
  */
 function clearPleasanterServerLogText() {
     const log = document.getElementById('Log');
@@ -612,9 +614,9 @@ function clearPleasanterServerLogText() {
 }
 
 /**
- * Ajax応答経由でPleasanter本体がconsole出力するSSログを捕捉する。
+ * Ajax応答経由でPleasanter本体がconsole出力するSSログを捕捉する
  * 画面表示時のhidden Logでは拾えない更新/削除SSログを、
- * 次のon_editor_loadなどの統合ログへ束ねるための処理。
+ * 次のon_editor_loadなどの統合ログへ束ねるための処理
  */
 function installPleasanterServerLogConsoleCapture() {
     if (
@@ -645,7 +647,7 @@ function installPleasanterServerLogConsoleCapture() {
 }
 
 /**
- * console出力値がスクリプトログ用SSログかを判定する。
+ * console出力値がスクリプトログ用SSログかを判定する
  *
  * @param {*} value console.logに渡された値
  * @returns {boolean} true: 捕捉対象
@@ -656,7 +658,7 @@ function isPleasanterServerScriptLog(value) {
 }
 
 /**
- * Ajax応答由来のSSログを保留する。
+ * Ajax応答由来のSSログを保留する
  *
  * @param {string} serverLog SSログ文字列
  * @param {Object} [target] 保存対象
@@ -685,7 +687,7 @@ function savePendingServerLog(serverLog, target) {
 }
 
 /**
- * before_set_Createのargsに含まれる作成済みレコードIDを取得する。
+ * before_set_Createのargsに含まれる作成済みレコードIDを取得する
  *
  * @param {Object} args Pleasanterイベント引数
  * @returns {string|number} 作成済みレコードID
@@ -708,7 +710,7 @@ function getCreatedRecordIdFromEventArgs(args) {
 }
 
 /**
- * イベント引数からレスポンス要素配列を取得する。
+ * イベント引数からレスポンス要素配列を取得する
  *
  * @param {Object} args Pleasanterイベント引数
  * @returns {Array<Object>} レスポンス要素
@@ -718,8 +720,8 @@ function getEventResponseItems(args) {
 }
 
 /**
- * before_set_Createの時点でレスポンス内SSログを先取りする。
- * 後続のconsole.log捕捉時には同じログを消費し、二重登録を防ぐ。
+ * before_set_Createの時点でレスポンス内SSログを先取りする
+ * 後続のconsole.log捕捉時には同じログを消費し、二重登録を防ぐ
  *
  * @param {Object} args Pleasanterイベント引数
  * @param {Object} target 保存対象
@@ -740,7 +742,7 @@ function captureServerLogsFromEventArgs(args, target) {
 }
 
 /**
- * argsから先取りしたSSログを一時記憶する。
+ * argsから先取りしたSSログを一時記憶する
  *
  * @param {string} serverLog SSログ文字列
  */
@@ -755,7 +757,7 @@ function rememberPreCapturedServerLog(serverLog) {
 }
 
 /**
- * consoleへ到達したSSログがargsから先取り済みなら、その記憶を消費する。
+ * consoleへ到達したSSログがargsから先取り済みなら、その記憶を消費する
  *
  * @param {string} serverLog SSログ文字列
  * @returns {boolean} true: 先取り済み
@@ -776,7 +778,7 @@ function consumePreCapturedServerLog(serverLog) {
 }
 
 /**
- * 期限切れの先取り済みSSログを破棄する。
+ * 期限切れの先取り済みSSログを破棄する
  *
  * @param {number} nowMs 現在時刻
  */
@@ -792,7 +794,7 @@ function removeExpiredPreCapturedServerLogs(nowMs) {
 }
 
 /**
- * 現在のログ対象に一致する保留中SSログを取り出す。
+ * 現在のログ対象に一致する保留中SSログを取り出す
  *
  * @param {ClientScriptLogger} logger ロガー
  * @returns {Array<string>} 保留中SSログ本文
@@ -818,7 +820,7 @@ function takePendingServerLogs(logger) {
 }
 
 /**
- * 保留中SSログを読み込む。
+ * 保留中SSログを読み込む
  *
  * @returns {Array<Object>} 保留中SSログ
  */
@@ -847,7 +849,7 @@ function loadPendingServerLogs() {
 }
 
 /**
- * 保留中SSログを保存する。
+ * 保留中SSログを保存する
  *
  * @param {Array<Object>} pendingLogs 保留中SSログ
  */
@@ -868,7 +870,7 @@ function storePendingServerLogs(pendingLogs) {
 }
 
 /**
- * 現在のCSログを次の画面表示ログへ束ねるために保留する。
+ * 現在のCSログを次の画面表示ログへ束ねるために保留する
  *
  * @param {ClientScriptLogger} logger ロガー
  * @param {Object} options ログオプション
@@ -897,7 +899,7 @@ function savePendingClientLog(logger, options) {
 }
 
 /**
- * 次の画面表示ログへ引き継ぐ処理名を決定する。
+ * 次の画面表示ログへ引き継ぐ処理名を決定する
  *
  * @param {ClientScriptLogger} logger ロガー
  * @param {Object} options ログオプション
@@ -912,7 +914,7 @@ function resolveNextOperationName(logger, options) {
 }
 
 /**
- * イベント名から操作名を推定する。
+ * イベント名から操作名を推定する
  *
  * @param {string} eventName イベント名
  * @returns {string} 操作名
@@ -930,7 +932,7 @@ function detectOperationNameFromEvent(eventName) {
 }
 
 /**
- * イベント名から保留CSログのラベルを推定する。
+ * イベント名から保留CSログのラベルを推定する
  *
  * @param {string} eventName イベント名
  * @returns {string} ブロックラベル
@@ -955,7 +957,7 @@ function detectPendingClientLogLabelFromEvent(eventName) {
 }
 
 /**
- * 保留中CSログの処理名を返す。
+ * 保留中CSログの処理名を返す
  *
  * @param {Object} target 現在のログ対象
  * @param {string|number} [target.sourceSiteId] 現在のサイトID
@@ -983,7 +985,7 @@ function getPendingClientLogOperationName(target) {
 }
 
 /**
- * 現在のログ対象に一致する保留中CSログを取り出す。
+ * 現在のログ対象に一致する保留中CSログを取り出す
  *
  * @param {ClientScriptLogger} logger ロガー
  * @returns {Array<Object>} 保留中CSログ
@@ -1007,7 +1009,7 @@ function takePendingClientLogs(logger) {
 }
 
 /**
- * 保留中CSログを読み込む。
+ * 保留中CSログを読み込む
  *
  * @returns {Array<Object>} 保留中CSログ
  */
@@ -1036,7 +1038,7 @@ function loadPendingClientLogs() {
 }
 
 /**
- * 保留中CSログを保存する。
+ * 保留中CSログを保存する
  *
  * @param {Array<Object>} pendingLogs 保留中CSログ
  */
@@ -1057,7 +1059,7 @@ function storePendingClientLogs(pendingLogs) {
 }
 
 /**
- * 保留中CSログが現在のログ対象と同じかを判定する。
+ * 保留中CSログが現在のログ対象と同じかを判定する
  *
  * @param {Object} pendingLog 保留中CSログ
  * @param {ClientScriptLogger} logger ロガー
@@ -1081,7 +1083,7 @@ function isSamePendingClientLogTarget(pendingLog, logger) {
 }
 
 /**
- * CS入力検証エラーメッセージを表示する。
+ * CS入力検証エラーメッセージを表示する
  *
  * @param {string} message メッセージ
  */

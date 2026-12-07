@@ -3,7 +3,9 @@
  * サイト設定の読み込み時
  * UserData のログ依頼を受け取り、ログレコードを作成する。
  *
- * 変更履歴:
+ * 変更履歴
+ * 2026/12/07
+ * ・関数コメントの行末の句点を整理
  * - 2026-08-24: ClassHash / DescriptionHash / NumHash / DateHash も設定し、SSログ詳細をDescriptionBへ保存できるようにした。
  * - 2026-08-26: ファイル名をserverScriptLogReceiver.jsへ変更し、ログテーブル側の受信処理であることを明確化した。
  * - 2026-09-03: ログ作成先サイトIDは依頼値または配置先ログテーブルのcontext.SiteIdから決定するようにした。
@@ -17,7 +19,7 @@ const RUN_SCRIPT_LOG_CONFIG = {
 receiveScriptLogBySiteLoad(context);
 
 /**
- * ログ依頼を受け取り、ログレコードを作成する。
+ * ログ依頼を受け取り、ログレコードを作成する
  *
  * @param {Object} context サーバスクリプトのcontext
  */
@@ -39,7 +41,7 @@ function receiveScriptLogBySiteLoad(context) {
 }
 
 /**
- * ログテーブル側でレコード作成先サイトIDを決定する。
+ * ログテーブル側でレコード作成先サイトIDを決定する
  *
  * @param {Object} context サーバスクリプトのcontext
  * @param {Object} request ログ依頼
@@ -58,7 +60,7 @@ function resolveReceiverLogSiteId(context, request) {
 }
 
 /**
- * UserData からログ依頼を取得する。
+ * UserData からログ依頼を取得する
  *
  * @param {Object} context サーバスクリプトのcontext
  * @returns {Object|null} ログ依頼
@@ -76,7 +78,7 @@ function getScriptLogRequest(context) {
 }
 
 /**
- * ログ保存用レコードを組み立てる。
+ * ログ保存用レコードを組み立てる
  *
  * @param {Object} request ログ依頼
  * @returns {Object} 保存用レコード
@@ -124,7 +126,7 @@ function buildScriptLogItem(request) {
 }
 
 /**
- * ログタイトルを生成する。
+ * ログタイトルを生成する
  *
  * @param {Object} request ログ依頼
  * @returns {string} タイトル
@@ -140,7 +142,7 @@ function buildLogTitle(request) {
 }
 
 /**
- * 現在日時を返す。
+ * 現在日時を返す
  *
  * @returns {string} 現在日時
  */
@@ -157,7 +159,7 @@ function getCurrentTimestamp() {
 }
 
 /**
- * 数値変換できる場合のみ数値を返す。
+ * 数値変換できる場合のみ数値を返す
  *
  * @param {string|number} value 値
  * @returns {number|null} 数値または null
