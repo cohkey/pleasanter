@@ -8,7 +8,9 @@
  * - CS側では console.log にも出力する
  * - ログ保存は $p.apiCreate で同じログテーブルに直接作成する
  *
- * 変更履歴:
+ * 変更履歴
+ * 2026/12/07
+ * ・関数コメントの行末の句点を整理
  * - 2026-08-26: SS統合ログではconsole出力を最後にまとめ、詳細ログと同じ順序で表示できるようにした。
  * - 2026-08-26: イベント単位の開始/終了境界線を追加できるようにした。
  * - 2026-08-26: 次画面表示へ保留するCSログでは、console出力も保留できるようにした。
@@ -67,7 +69,7 @@ class ClientScriptLogger {
     }
 
     /**
-     * 情報ログを追加する。
+     * 情報ログを追加する
      *
      * @param {string} message ログメッセージ
      */
@@ -76,7 +78,7 @@ class ClientScriptLogger {
     }
 
     /**
-     * 警告ログを追加する。
+     * 警告ログを追加する
      *
      * @param {string} message ログメッセージ
      */
@@ -85,8 +87,8 @@ class ClientScriptLogger {
     }
 
     /**
-     * エラーログを追加する。
-     * 呼び出し側では logger.error(e.stack) を基本にする。
+     * エラーログを追加する
+     * 呼び出し側では logger.error(e.stack) を基本にする
      *
      * @param {string} message ログメッセージ
      */
@@ -95,7 +97,7 @@ class ClientScriptLogger {
     }
 
     /**
-     * ログを追加する。
+     * ログを追加する
      *
      * @param {string} message ログメッセージ
      * @param {string} [level] ログレベル
@@ -123,9 +125,9 @@ class ClientScriptLogger {
     }
 
     /**
-     * グループを開始する。
+     * グループを開始する
      * console.group と同じように、
-     * logger.group('処理名') → 処理 → logger.groupEnd() の形で使う。
+     * logger.group('処理名') → 処理 → logger.groupEnd() の形で使う
      *
      * @param {string} label グループ名
      */
@@ -140,7 +142,7 @@ class ClientScriptLogger {
     }
 
     /**
-     * グループを終了する。
+     * グループを終了する
      */
     groupEnd() {
         if (this.groupStack.length === 0) {
@@ -165,7 +167,7 @@ class ClientScriptLogger {
     }
 
     /**
-     * イベントやログ取り込み単位の境界線を追加する。
+     * イベントやログ取り込み単位の境界線を追加する
      *
      * @param {string} type start / end / abnormalEnd
      * @param {string} label 境界名
@@ -200,7 +202,7 @@ class ClientScriptLogger {
     }
 
     /**
-     * 境界線の開始を追加する。
+     * 境界線の開始を追加する
      *
      * @param {string} label 境界名
      */
@@ -209,7 +211,7 @@ class ClientScriptLogger {
     }
 
     /**
-     * 境界線の終了を追加する。
+     * 境界線の終了を追加する
      *
      * @param {string} label 境界名
      * @param {string} [suffix] 末尾文言
@@ -219,8 +221,8 @@ class ClientScriptLogger {
     }
 
     /**
-     * 未終了のグループをすべて自動クローズする。
-     * エラー発生時のログ崩れ防止用。
+     * 未終了のグループをすべて自動クローズする
+     * エラー発生時のログ崩れ防止用
      */
     closeAllGroups() {
         while (this.groupStack.length > 0) {
@@ -247,7 +249,7 @@ class ClientScriptLogger {
     }
 
     /**
-     * 現在のログ内容を保存する。
+     * 現在のログ内容を保存する
      *
      * @param {Object} [options] 保存オプション
      * @param {boolean} [options.flushConsoleLog=true] 遅延console出力をここで出すか
@@ -273,7 +275,7 @@ class ClientScriptLogger {
     }
 
     /**
-     * 詳細ログ文字列を返す。
+     * 詳細ログ文字列を返す
      *
      * @returns {string}
      */
@@ -282,8 +284,8 @@ class ClientScriptLogger {
     }
 
     /**
-     * グループ行を追加する。
-     * group行は先頭に ▼ / ▲ を置き、通常ログと見分けやすくする。
+     * グループ行を追加する
+     * group行は先頭に ▼ / ▲ を置き、通常ログと見分けやすくする
      *
      * @param {string} type start / end / abnormalEnd
      * @param {string} label グループ名
@@ -314,7 +316,7 @@ class ClientScriptLogger {
     }
 
     /**
-     * consoleへ即時出力するかを返す。
+     * consoleへ即時出力するかを返す
      *
      * @returns {boolean}
      */
@@ -325,7 +327,7 @@ class ClientScriptLogger {
     }
 
     /**
-     * 遅延したconsole出力を詳細ログと同じ順序でまとめて出す。
+     * 遅延したconsole出力を詳細ログと同じ順序でまとめて出す
      */
     flushDeferredConsoleLog() {
         if (!this.deferConsoleLog || this.consoleLogFlushed) {
@@ -341,7 +343,7 @@ class ClientScriptLogger {
     }
 
     /**
-     * consoleへ出力する。
+     * consoleへ出力する
      *
      * @param {string} level ログレベル
      * @param {string} message メッセージ
@@ -361,7 +363,7 @@ class ClientScriptLogger {
     }
 
     /**
-     * ログレベルを引き上げる。
+     * ログレベルを引き上げる
      *
      * @param {string} level ログレベル
      */
@@ -377,7 +379,7 @@ class ClientScriptLogger {
     }
 
     /**
-     * 現在のログメタ情報を返す。
+     * 現在のログメタ情報を返す
      *
      * @returns {string}
      */
@@ -392,7 +394,7 @@ class ClientScriptLogger {
     }
 
     /**
-     * 現在のインデント文字列を返す。
+     * 現在のインデント文字列を返す
      *
      * @returns {string}
      */
@@ -407,7 +409,7 @@ class ClientScriptLogger {
     }
 
     /**
-     * 複数行メッセージを整形する。
+     * 複数行メッセージを整形する
      *
      * @param {string} prefix 接頭辞
      * @param {string} message メッセージ
@@ -429,7 +431,7 @@ class ClientScriptLogger {
     }
 
     /**
-     * 現在時刻を HH:mm:ss 形式で返す。
+     * 現在時刻を HH:mm:ss 形式で返す
      *
      * @returns {string}
      */
@@ -444,7 +446,7 @@ class ClientScriptLogger {
 }
 
 /**
- * CSログレコードを作成する。
+ * CSログレコードを作成する
  *
  * @param {ClientScriptLogger} logger ロガー
  * @returns {Promise<void>}
@@ -481,9 +483,9 @@ function createClientScriptLogRecord(logger) {
 }
 
 /**
- * CSスクリプトログの既定設定を変更する。
+ * CSスクリプトログの既定設定を変更する
  * アプリ別にログテーブルを切り替える場合は、共通logger読込後に
- * setClientScriptLogConfig({ logSiteId: 1234 }) の形で呼び出せる。
+ * setClientScriptLogConfig({ logSiteId: 1234 }) の形で呼び出せる
  *
  * @param {Object} options 設定値
  * @param {string|number} [options.logSiteId] スクリプトログテーブルのサイトID
@@ -497,7 +499,7 @@ function setClientScriptLogConfig(options) {
 }
 
 /**
- * CSログ保存先のスクリプトログテーブルサイトIDを決定する。
+ * CSログ保存先のスクリプトログテーブルサイトIDを決定する
  * 優先順:
  * 1. 呼び出しオプション options.logSiteId
  * 2. window.PleasanterScriptLogConfig.logSiteId
@@ -523,7 +525,7 @@ function resolveClientScriptLogSiteId(options) {
 }
 
 /**
- * 外部から指定されたCSスクリプトログ設定を取得する。
+ * 外部から指定されたCSスクリプトログ設定を取得する
  *
  * @returns {Object} 外部設定
  */
@@ -546,8 +548,8 @@ function getExternalClientScriptLogConfig() {
 }
 
 /**
- * ログテーブル登録用データを作成する。
- * SSログテーブル側の buildScriptLogItem と同じ項目構成に合わせる。
+ * ログテーブル登録用データを作成する
+ * SSログテーブル側の buildScriptLogItem と同じ項目構成に合わせる
  *
  * 対応:
  * Title        = buildLogTitle
@@ -603,8 +605,8 @@ function buildClientScriptLogApiData(logger) {
 }
 
 /**
- * CSログタイトルを生成する。
- * SS側の buildLogTitle と同じ形式にする。
+ * CSログタイトルを生成する
+ * SS側の buildLogTitle と同じ形式にする
  *
  * @param {Object} request ログ依頼
  * @returns {string} タイトル
@@ -620,7 +622,7 @@ function buildClientLogTitle(request) {
 }
 
 /**
- * 現在のサイトIDを取得する。
+ * 現在のサイトIDを取得する
  *
  * @returns {string|number}
  */
@@ -637,7 +639,7 @@ function getClientSiteId() {
 }
 
 /**
- * 現在のレコードIDを取得する。
+ * 現在のレコードIDを取得する
  *
  * @returns {string|number}
  */
@@ -654,7 +656,7 @@ function getClientRecordId() {
 }
 
 /**
- * 現在のユーザーIDを取得する。
+ * 現在のユーザーIDを取得する
  *
  * @returns {string|number}
  */
@@ -675,7 +677,7 @@ function getClientUserId() {
 }
 
 /**
- * 現在の部署IDを取得する。
+ * 現在の部署IDを取得する
  *
  * @returns {string|number}
  */
@@ -696,7 +698,7 @@ function getClientDeptId() {
 }
 
 /**
- * 現在日時を返す。
+ * 現在日時を返す
  *
  * @returns {string} 現在日時
  */
@@ -713,7 +715,7 @@ function getCurrentTimestamp() {
 }
 
 /**
- * 数値化できる場合だけ数値化する。
+ * 数値化できる場合だけ数値化する
  *
  * @param {*} value 値
  * @returns {number|null}

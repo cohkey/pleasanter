@@ -9,7 +9,9 @@
  * - 各処理関数は logger を受け取り、logger.info / warn / error に追記する
  * - group は console.group と同じように使う
  *
- * 変更履歴:
+ * 変更履歴
+ * 2026/12/07
+ * ・関数コメントの行末の句点を整理
  * - 2026-08-24: deferToClient を追加し、画面表示系SSイベントをCS側の1操作ログへ渡せるようにした。
  * - 2026-08-26: イベント単位の開始/終了境界線を追加し、統合ログ内でSSイベントを見分けやすくした。
  * - 2026-08-26: ファイル名をserverScriptLogger.jsへ変更し、SS側ログ部品であることを明確化した。
@@ -26,8 +28,8 @@ const SCRIPT_LOG_CONFIG = {
 };
 
 /**
- * SSスクリプトログの既定設定を変更する。
- * 共通logger読込後に setScriptLogConfig({ logSiteId: 1234 }) の形で呼び出せる。
+ * SSスクリプトログの既定設定を変更する
+ * 共通logger読込後に setScriptLogConfig({ logSiteId: 1234 }) の形で呼び出せる
  *
  * @param {Object} options 設定値
  * @param {string|number} [options.logSiteId] スクリプトログテーブルのサイトID
@@ -41,7 +43,7 @@ function setScriptLogConfig(options) {
 }
 
 /**
- * SSログ保存先のスクリプトログテーブルサイトIDを決定する。
+ * SSログ保存先のスクリプトログテーブルサイトIDを決定する
  * 優先順:
  * 1. 呼び出しオプション options.logSiteId
  * 2. context.UserData.PleasanterScriptLogConfig.logSiteId
@@ -69,7 +71,7 @@ function resolveScriptLogSiteId(context, options) {
 }
 
 /**
- * 外部から指定されたSSスクリプトログ設定を取得する。
+ * 外部から指定されたSSスクリプトログ設定を取得する
  *
  * @param {Object} context サーバスクリプトのcontext
  * @returns {Object} 外部設定
@@ -94,9 +96,9 @@ function getExternalScriptLogConfig(context) {
 }
 
 /**
- * SSログの実行元レコードIDを決定する。
+ * SSログの実行元レコードIDを決定する
  * 新規作成後はcontext.Idが作成前の値を保持する環境があるため、
- * modelまたはsavedに設定された作成済みIDを優先する。
+ * modelまたはsavedに設定された作成済みIDを優先する
  *
  * @param {Object} context サーバスクリプトのcontext
  * @param {Object} [options] ログオプション
@@ -129,7 +131,7 @@ function resolveServerSourceRecordId(context, options) {
 }
 
 /**
- * modelまたはsavedからテーブル種別に応じたレコードIDを取得する。
+ * modelまたはsavedからテーブル種別に応じたレコードIDを取得する
  *
  * @param {Object} value modelまたはsaved
  * @returns {string|number} レコードID
@@ -143,7 +145,7 @@ function getServerModelRecordId(value) {
 }
 
 /**
- * スクリプトログ保存依頼を起動する。
+ * スクリプトログ保存依頼を起動する
  *
  * @param {Object} context サーバスクリプトのcontext
  * @param {Object} options ログ引数
@@ -216,7 +218,7 @@ class ScriptLogger {
     }
 
     /**
-     * 情報ログを追加する。
+     * 情報ログを追加する
      *
      * @param {string} message ログメッセージ
      */
@@ -225,7 +227,7 @@ class ScriptLogger {
     }
 
     /**
-     * 警告ログを追加する。
+     * 警告ログを追加する
      *
      * @param {string} message ログメッセージ
      */
@@ -234,9 +236,9 @@ class ScriptLogger {
     }
 
     /**
-     * エラーログを追加する。
+     * エラーログを追加する
      * Pleasanter SSでは e.message が期待通り取れないことがあるため、
-     * 呼び出し側では logger.error(e.stack) を基本にする。
+     * 呼び出し側では logger.error(e.stack) を基本にする
      *
      * @param {string} message ログメッセージ
      */
@@ -245,8 +247,8 @@ class ScriptLogger {
     }
 
     /**
-     * ログを追加する。
-     * detail には全行レベル付きで保存する。
+     * ログを追加する
+     * detail には全行レベル付きで保存する
      *
      * @param {string} message ログメッセージ
      * @param {string} [level] ログレベル
@@ -274,9 +276,9 @@ class ScriptLogger {
     }
 
     /**
-     * グループを開始する。
+     * グループを開始する
      * console.group と同じように、
-     * logger.group('処理名') → 処理 → logger.groupEnd() の形で使う。
+     * logger.group('処理名') → 処理 → logger.groupEnd() の形で使う
      *
      * @param {string} label グループ名
      */
@@ -291,7 +293,7 @@ class ScriptLogger {
     }
 
     /**
-     * グループを終了する。
+     * グループを終了する
      */
     groupEnd() {
         if (this.groupStack.length === 0) {
@@ -316,7 +318,7 @@ class ScriptLogger {
     }
 
     /**
-     * イベントやログ取り込み単位の境界線を追加する。
+     * イベントやログ取り込み単位の境界線を追加する
      *
      * @param {string} type start / end / abnormalEnd
      * @param {string} label 境界名
@@ -351,7 +353,7 @@ class ScriptLogger {
     }
 
     /**
-     * 境界線の開始を追加する。
+     * 境界線の開始を追加する
      *
      * @param {string} label 境界名
      */
@@ -360,7 +362,7 @@ class ScriptLogger {
     }
 
     /**
-     * 境界線の終了を追加する。
+     * 境界線の終了を追加する
      *
      * @param {string} label 境界名
      * @param {string} [suffix] 末尾文言
@@ -370,8 +372,8 @@ class ScriptLogger {
     }
 
     /**
-     * 未終了のグループをすべて自動クローズする。
-     * エラー発生時のログ崩れ防止用。
+     * 未終了のグループをすべて自動クローズする
+     * エラー発生時のログ崩れ防止用
      */
     closeAllGroups() {
         while (this.groupStack.length > 0) {
@@ -398,7 +400,7 @@ class ScriptLogger {
     }
 
     /**
-     * 現在のログ内容を保存する。
+     * 現在のログ内容を保存する
      *
      * @param {Object} [options] 保存オプション
      * @param {boolean} [options.deferToClient=false] trueの場合はログレコードを作成せず、context.Log経由でCS側に渡す
@@ -429,8 +431,8 @@ class ScriptLogger {
     }
 
     /**
-     * グループ行を追加する。
-     * group行は先頭に ▼ / ▲ を置き、通常ログと見分けやすくする。
+     * グループ行を追加する
+     * group行は先頭に ▼ / ▲ を置き、通常ログと見分けやすくする
      *
      * @param {string} type start / end / abnormalEnd
      * @param {string} label グループ名
@@ -461,7 +463,7 @@ class ScriptLogger {
     }
 
     /**
-     * ログレベルを引き上げる。
+     * ログレベルを引き上げる
      *
      * @param {string} level ログレベル
      */
@@ -477,7 +479,7 @@ class ScriptLogger {
     }
 
     /**
-     * 現在のログメタ情報を返す。
+     * 現在のログメタ情報を返す
      *
      * @returns {string} ログメタ情報
      */
@@ -492,7 +494,7 @@ class ScriptLogger {
     }
 
     /**
-     * 現在のインデント文字列を返す。
+     * 現在のインデント文字列を返す
      *
      * @returns {string} インデント文字列
      */
@@ -507,8 +509,8 @@ class ScriptLogger {
     }
 
     /**
-     * 複数行メッセージを整形する。
-     * 1行目は prefix を付与し、2行目以降は現在のインデントに合わせる。
+     * 複数行メッセージを整形する
+     * 1行目は prefix を付与し、2行目以降は現在のインデントに合わせる
      *
      * @param {string} prefix 接頭辞
      * @param {string} message メッセージ
@@ -530,7 +532,7 @@ class ScriptLogger {
     }
 
     /**
-     * 現在時刻を HH:mm:ss 形式で返す。
+     * 現在時刻を HH:mm:ss 形式で返す
      *
      * @returns {string} 現在時刻
      */
@@ -545,9 +547,9 @@ class ScriptLogger {
 }
 
 /**
- * イベント処理を実行する。
- * 1イベント処理につき、1件のログレコードを作成する想定。
- * 画面表示系イベントをCS側で1操作ログに束ねる場合は options.deferToClient をtrueにする。
+ * イベント処理を実行する
+ * 1イベント処理につき、1件のログレコードを作成する想定
+ * 画面表示系イベントをCS側で1操作ログに束ねる場合は options.deferToClient をtrueにする
  *
  * @param {Object} context サーバスクリプトのcontext
  * @param {string} eventName イベント名
@@ -618,7 +620,7 @@ function runEvent(context, eventName, steps, options) {
 }
 
 /**
- * 1ステップを実行する。
+ * 1ステップを実行する
  *
  * @param {ScriptLogger} logger ロガー
  * @param {Object} step ステップ情報
