@@ -9,6 +9,7 @@
 ・添付ファイル欄を工事セクションの外に配置する。
 ・契約情報を3列にし、右列にエリア・支社名・店所を追加する。
 ・工事・その他情報を工事希望、留意・同意事項、支払期日の3列に分ける。
+・項目の列と順番をレイアウト定義に直接記載する。
 
 2026/12/07
 ・編集画面の既存項目をセクション内で業務別にまとめる。
@@ -25,54 +26,49 @@
     const rootSelector = '#FieldSetGeneral';
     const fieldLabelSelector = ':scope > .field-label > label, :scope > .field-control .check-option .check-text';
 
-    const subsectionColumns = {
-        '契約情報': [
-            ['ステータス', '申込種別'],
-            ['地点番号', '契約主体'],
-            ['エリア', '支社名', '店所']
-        ],
-        '工事・その他情報': [
-            ['工事希望', '工事希望年月日', '工事希望時間帯'],
-            ['留意事項', '同意事項'],
-            ['支払期日']
-        ]
-    };
-
-    // 見出し、配置クラス、項目の表示名を並べる
+    // 各グループの項目を左の列から並べ、各列には表示名を上から順に書く
     const layout = [
         ['基本情報', [
-            ['契約情報', 'mado-subsection-full mado-subsection-three-columns', subsectionColumns['契約情報'].flat()],
-            ['需要者情報', '', ['需要者名（発電者名）', '住所', '電話番号', 'メールアドレス']],
-            ['請求先情報', '', ['請求先', '請求先（カナ）', '請求先の電話番号', '請求先のメールアドレス']],
-            ['工事・その他情報', 'mado-subsection-full mado-subsection-three-columns', subsectionColumns['工事・その他情報'].flat()]
+            ['契約情報', 'mado-subsection-full mado-subsection-three-columns', [
+                ['ステータス', '申込種別'],
+                ['地点番号', '契約主体'],
+                ['エリア', '支社名', '店所']
+            ]],
+            ['需要者情報', '', [['需要者名（発電者名）', '住所', '電話番号', 'メールアドレス']]],
+            ['請求先情報', '', [['請求先', '請求先（カナ）', '請求先の電話番号', '請求先のメールアドレス']]],
+            ['工事・その他情報', 'mado-subsection-full mado-subsection-three-columns', [
+                ['工事希望', '工事希望年月日', '工事希望時間帯'],
+                ['留意事項', '同意事項'],
+                ['支払期日']
+            ]]
         ]],
         ['申込受付', [
-            ['契約確認', 'mado-subsection-contract', [
+            ['契約確認', 'mado-subsection-contract', [[
                 '契約状態', '関連契約', '関連契約申込', '同一住所・同一名義の需要家・発電契約', '申込関連付け実施'
-            ]],
-            ['受付・不備確認', '', ['申込内容不備', '不備詳細']]
+            ]]],
+            ['受付・不備確認', '', [['申込内容不備', '不備詳細']]]
         ]],
         ['小売確認', [
-            ['小売事業者確認', 'mado-subsection-checks', ['発電契約・送配電', '小売・発電契約者確認メール送付済み', '小売・発電契約者確認メール返信済み']],
-            ['申込・連絡状況', 'mado-subsection-checks', ['申込受付可否', '受付否の需要者へメール送付済み']]
+            ['小売事業者確認', 'mado-subsection-checks', [['発電契約・送配電', '小売・発電契約者確認メール送付済み', '小売・発電契約者確認メール返信済み']]],
+            ['申込・連絡状況', 'mado-subsection-checks', [['申込受付可否', '受付否の需要者へメール送付済み']]]
         ]],
         ['請求入金', [
-            ['請求・入金確認', 'mado-subsection-checks', [
+            ['請求・入金確認', 'mado-subsection-checks', [[
                 '請求書作成に必要な情報をCOMPASSに入力', 'COMPASSにて請求書を需要家へ連絡済み',
                 'COMPASSにて入金を確認済み', 'オプトアウト不成立を確認'
-            ]],
-            ['取消・回収・計上', 'mado-subsection-checks', [
+            ]]],
+            ['取消・回収・計上', 'mado-subsection-checks', [[
                 '小売へ申込取消メール送付済み', '小売（需要家？）へ申込取消メール送付済み',
                 '未収取込を実施済み', 'COMPASSにて収益計上登録実施済み'
-            ]]
+            ]]]
         ]],
         ['工事', [
-            ['工事日程調整', 'mado-subsection-checks', [
+            ['工事日程調整', 'mado-subsection-checks', [[
                 '工事希望日の確認', '希望日での工事実施可否', '工事日調整済', '小売事業者に工事予定日を連絡完了'
-            ]],
-            ['工事手配・登録', 'mado-subsection-checks', [
+            ]]],
+            ['工事手配・登録', 'mado-subsection-checks', [[
                 '計器取替工事', 'RSにて出向登録が完了', '異動登録完了'
-            ]]
+            ]]]
         ]]
     ];
 
@@ -143,20 +139,20 @@
                 section.querySelectorAll(':scope > [id$="Field"], .mado-subsection > [id$="Field"]'),
                 fieldLabelSelector
             );
-            definitions.forEach(([title, , labels], index) => {
+            definitions.forEach(([, , columns], index) => {
                 const group = container.children[index];
-                const columns = subsectionColumns[title];
-                const fields = labels.flatMap(label => {
-                    const field = fieldIndex.get(label);
-                    if (!field) return [];
-                    const width = inputWidths[label];
-                    if (width) field.dataset.madoInputWidth = width;
-                    // 未設定や非表示の項目があっても、指定した列を維持する
-                    if (columns) {
-                        field.dataset.madoSubsectionColumn = columns.findIndex(column => column.includes(label)) + 1;
+                const fields = [];
+                for (const [columnIndex, labels] of columns.entries()) {
+                    for (const label of labels) {
+                        const field = fieldIndex.get(label);
+                        if (!field) continue;
+                        const width = inputWidths[label];
+                        if (width) field.dataset.madoInputWidth = width;
+                        // 未設定や非表示の項目があっても、指定した列を維持する
+                        if (columns.length > 1) field.dataset.madoSubsectionColumn = columnIndex + 1;
+                        fields.push(field);
                     }
-                    return [field];
-                });
+                }
                 // 途中で表示名が変わった項目は標準のセクションに戻す。
                 const groupedFields = Array.from(group.querySelectorAll(':scope > [id$="Field"]'));
                 for (const field of groupedFields) {
