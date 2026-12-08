@@ -2,8 +2,15 @@
 .fieldset.mado-demand-editor {
     box-sizing: border-box;
     min-width: 0;
-    max-width: min(100%, calc(100vw - 52px));
+    max-width: min(100%, 1320px, calc(100vw - 52px));
     container-type: inline-size;
+}
+
+/* 標準画面の最小幅が効く画面でも、編集欄が右へずれないようにする */
+@media (min-width: 1372px) {
+    .fieldset.mado-demand-editor {
+        margin-inline: auto;
+    }
 }
 
 /* 背景と影は大見出しを含むセクションの外枠に適用する */
@@ -146,12 +153,16 @@
     min-width: 0;
 }
 
-.mado-subsection [data-mado-input-width="wide"] {
+.mado-subsection [data-mado-input-width="large"] {
     --mado-input-width: none;
 }
 
-.mado-subsection [data-mado-input-width="compact"] {
+.mado-subsection [data-mado-input-width="small"] {
     --mado-input-width: 180px;
+}
+
+.mado-subsection [data-mado-input-width="medium"] {
+    --mado-input-width: 280px;
 }
 
 .mado-subsection .field-control .container-radio {
