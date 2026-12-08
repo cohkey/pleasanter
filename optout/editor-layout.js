@@ -3,6 +3,7 @@
 2026/12/08
 ・工事セクションと添付欄の配置を追加する。
 ・契約情報の配置と、申込受付・小売確認・請求入金の表示名を更新する。
+・項目の照合方法と再描画時の処理にコメントを追加する。
 
 2026/12/07
 ・編集画面の既存項目をセクション内で業務別にまとめる。
@@ -17,6 +18,8 @@
     const siteId = document.getElementById('SiteId')?.value;
     if (!siteId) return;
     const rootSelector = '#FieldSetGeneral';
+
+    // 見出し、配置クラス、項目の表示名を並べる。見出しが空の行は添付欄などに使う
     const layout = [
         ['基本情報', [
             ['契約情報', 'mado-subsection-full mado-subsection-two-columns', ['ステータス', '地点番号', '契約主体', '申込種別']],
@@ -53,6 +56,7 @@
         ]]
     ];
 
+    // 長文や短いコードなど、入力欄の標準幅を変えたい項目だけ指定する
     const inputWidths = {
         'ステータス': 'status',
         '電話番号': 'compact',
@@ -90,6 +94,7 @@
             const section = sectionIndex.get(sectionLabel)?.querySelector(':scope > .section-fields');
             if (!section) continue;
 
+            // Ajax後も既存のグループを再利用し、見出しの重複を防ぐ
             let container = section.querySelector(':scope > .mado-subsections');
             if (!container) {
                 container = document.createElement('div');
@@ -108,6 +113,7 @@
                 section.prepend(container);
             }
 
+            // グループ内の項目と、Ajaxで標準セクション側に追加された項目の両方を照合する
             const fieldIndex = indexByLabel(
                 section.querySelectorAll(':scope > [id$="Field"], .mado-subsection > [id$="Field"]'),
                 ':scope > .field-label > label, :scope > .field-control .check-option .check-text'
@@ -133,6 +139,7 @@
                 if (fields.some((field, position) => field !== groupedFields[position])) {
                     group.append(...fields);
                 }
+                // 初期描画で画面全体が非表示の場合は、継承された非表示を項目固有の状態と区別する
                 const groupVisible = getComputedStyle(group).visibility === 'visible';
                 const hidden = fields.every(field => {
                     const style = getComputedStyle(field);

@@ -1,3 +1,4 @@
+/* 登録先の編集フォーム幅を基準に、グループの列数を切り替える */
 .fieldset.mado-demand-editor {
     box-sizing: border-box;
     min-width: 0;
@@ -5,6 +6,7 @@
     container-type: inline-size;
 }
 
+/* 背景と影は大見出しを含むセクションの外枠に適用する */
 .mado-demand-editor .section-fields-container {
     display: flow-root;
     margin: 0 0 4px;
@@ -95,6 +97,7 @@
     content: "";
 }
 
+/* 標準の項目ラッパーをラベル列と入力列に分ける */
 .mado-subsection > [id$="Field"]:not([hidden], .hidden) {
     display: grid;
     grid-template-columns: var(--mado-label-width) minmax(0, 1fr);
@@ -136,6 +139,7 @@
     margin: 0;
 }
 
+/* 標準の見た目を保ち、入力欄の幅だけを列に合わせる */
 .mado-subsection :is(.control-textbox, .control-dropdown) {
     box-sizing: border-box;
     width: 100%;
@@ -171,6 +175,7 @@
     white-space: nowrap;
 }
 
+/* 標準のチェック欄はラベルと操作部品が一体なので、項目の両列を使う */
 .mado-subsection > [id$="Field"]:has(.check-option) > .field-control {
     grid-column: 1 / -1;
 }
