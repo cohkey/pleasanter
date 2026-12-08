@@ -150,12 +150,8 @@
     --mado-input-width: none;
 }
 
-.mado-subsection :is([data-mado-input-width="compact"], [id$="Field"]:has(date-field)) {
+.mado-subsection [data-mado-input-width="compact"] {
     --mado-input-width: 180px;
-}
-
-.mado-subsection [data-mado-input-width="status"] {
-    --mado-input-width: 160px;
 }
 
 .mado-subsection .field-control .container-radio {
