@@ -10,6 +10,7 @@
 ・契約情報を3列にし、右列にエリア・支社名・店所を追加する。
 ・工事・その他情報を工事希望、留意・同意事項、支払期日の3列に分ける。
 ・項目の列と順番をレイアウト定義に直接記載する。
+・添付ファイルの標準セクション追加に合わせ、添付欄を移動する処理を削除する。
 
 2026/12/07
 ・編集画面の既存項目をセクション内で業務別にまとめる。
@@ -24,7 +25,6 @@
     const siteId = document.getElementById('SiteId')?.value;
     if (!siteId) return;
     const rootSelector = '#FieldSetGeneral';
-    const fieldLabelSelector = ':scope > .field-label > label, :scope > .field-control .check-option .check-text';
 
     // 各グループの項目を左の列から並べ、各列には表示名を上から順に書く
     const layout = [
@@ -137,7 +137,7 @@
             // グループ内の項目と、Ajaxで標準セクション側に追加された項目の両方を照合する
             const fieldIndex = indexByLabel(
                 section.querySelectorAll(':scope > [id$="Field"], .mado-subsection > [id$="Field"]'),
-                fieldLabelSelector
+                ':scope > .field-label > label, :scope > .field-control .check-option .check-text'
             );
             definitions.forEach(([, , columns], index) => {
                 const group = container.children[index];
@@ -174,16 +174,6 @@
                 });
                 if (group.hidden !== hidden) group.hidden = hidden;
             });
-        }
-
-        const construction = sectionIndex.get('工事');
-        const attachment = indexByLabel(
-            panel.querySelectorAll(':scope > [id$="Field"]'),
-            fieldLabelSelector
-        ).get('添付ファイルA');
-        // セクション外に設定した標準の添付欄を、工事の直後に表示する
-        if (construction && attachment && construction.nextElementSibling !== attachment) {
-            construction.after(attachment);
         }
     }
 
