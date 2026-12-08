@@ -1,5 +1,9 @@
 /*
 変更履歴
+2026/12/08
+・工事セクションと添付欄の配置を追加する。
+・契約情報の配置と、申込受付・小売確認・請求入金の表示名を更新する。
+
 2026/12/07
 ・編集画面の既存項目をセクション内で業務別にまとめる。
 ・対象テーブルのサイトIDを設定箇所にまとめる。
@@ -15,22 +19,37 @@
     const rootSelector = '#FieldSetGeneral';
     const layout = [
         ['基本情報', [
-            ['契約情報', 'mado-subsection-full mado-subsection-three-columns', ['ステータス', '契約主体', '申込種別']],
-            ['需要者・地点情報', '', ['地点番号', '需要者名（発電者名）', '住所', '電話番号', 'メールアドレス']],
+            ['契約情報', 'mado-subsection-full mado-subsection-two-columns', ['ステータス', '地点番号', '契約主体', '申込種別']],
+            ['需要者情報', '', ['需要者名（発電者名）', '住所', '電話番号', 'メールアドレス']],
             ['請求先情報', '', ['請求先', '請求先（カナ）', '請求先の電話番号', '請求先のメールアドレス']],
             ['工事・その他情報', 'mado-subsection-full mado-subsection-three-columns', ['工事希望', '工事希望年月日', '工事希望時間帯', '留意事項', '同意事項', '支払期日']]
         ]],
         ['申込受付', [
-            ['契約確認', 'mado-subsection-contract', ['契約状態', '関連契約', '同一住所・同一名義', '関連契約申込']],
+            ['契約確認', 'mado-subsection-contract', ['契約状態', '関連契約', '同一住所・同一名義の需要者・発電者あり', '関連契約申込']],
             ['受付・不備確認', '', ['申込受付年月日', '申込内容不備', '不備詳細']]
         ]],
         ['小売確認', [
             ['小売事業者確認', 'mado-subsection-checks', ['発電契約・送配電', '小売・発電契約者確認メール送付済み', '小売・発電契約者確認メール返信済み']],
-            ['申込・連絡状況', 'mado-subsection-checks', ['申込受付状況', '受付時の需要者へメール送付済み']]
+            ['申込・連絡状況', 'mado-subsection-checks', ['申込受付可否', '受付否の需要者へメール送付済み']]
         ]],
         ['請求入金', [
-            ['請求処理', 'mado-subsection-checks', ['請求書作成に必要な情報', 'COMPASSにて請求書発行・入金確認済み', 'オプトアウト 不要等を確認']],
-            ['入金・領収書処理', 'mado-subsection-checks', ['COMPASSにて入金確認済み', '小売へ入金確認メール送付', '未収金確認済み', 'COMPASSにて領収書発行処理']]
+            ['請求・入金確認', 'mado-subsection-checks', [
+                '請求書作成に必要な情報をCOMPASSに入力', 'COMPASSにて請求書を需要家へ連絡済み',
+                'COMPASSにて入金を確認済み', 'オプトアウト不成立を確認'
+            ]],
+            ['取消・回収・計上', 'mado-subsection-checks', [
+                '小売へ申込取消メール送付済み', '小売（需要家？）へ申込取消メール送付済み',
+                '未収取込を実施済み', 'COMPASSにて収益計上登録実施済み'
+            ]]
+        ]],
+        ['工事', [
+            ['工事日程調整', 'mado-subsection-checks', [
+                '工事希望日の確認', '希望日での工事実施可否', '工事日調整済', '小売事業者に工事予定日を連絡完了'
+            ]],
+            ['工事手配・登録', 'mado-subsection-checks', [
+                '計器取替工事', 'RSにて出向登録が完了', '異動登録完了'
+            ]],
+            ['', 'mado-subsection-full mado-subsection-checks', ['添付ファイルA']]
         ]]
     ];
 
@@ -66,8 +85,6 @@
             root.querySelectorAll(':scope > .tabs-panel-inner > .section-fields-container'),
             ':scope > div > .field-section'
         );
-        sectionIndex.get('COMPASS入力・工事')?.querySelector(':scope > .section-fields')
-            ?.classList.add('mado-construction-section');
 
         for (const [sectionLabel, definitions] of layout) {
             const section = sectionIndex.get(sectionLabel)?.querySelector(':scope > .section-fields');
@@ -80,10 +97,12 @@
                 for (const [title, className] of definitions) {
                     const group = document.createElement('div');
                     group.className = ['mado-subsection', className].filter(Boolean).join(' ');
-                    const heading = document.createElement('h3');
-                    heading.className = 'mado-subsection-title';
-                    heading.textContent = title;
-                    group.append(heading);
+                    if (title) {
+                        const heading = document.createElement('h3');
+                        heading.className = 'mado-subsection-title';
+                        heading.textContent = title;
+                        group.append(heading);
+                    }
                     container.append(group);
                 }
                 section.prepend(container);
@@ -103,14 +122,15 @@
                     return [field];
                 });
                 // 途中で表示名が変わった項目は標準のセクションに戻す。
-                for (const field of Array.from(group.children).slice(1)) {
+                const groupedFields = Array.from(group.querySelectorAll(':scope > [id$="Field"]'));
+                for (const field of groupedFields) {
                     if (!fields.includes(field)) {
                         delete field.dataset.madoInputWidth;
                         section.append(field);
                     }
                 }
                 // 標準ラッパーごと移動し、入力要素と既存のイベントを維持する。
-                if (fields.some((field, position) => field !== group.children[position + 1])) {
+                if (fields.some((field, position) => field !== groupedFields[position])) {
                     group.append(...fields);
                 }
                 const groupVisible = getComputedStyle(group).visibility === 'visible';
