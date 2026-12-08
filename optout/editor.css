@@ -67,21 +67,21 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-/* 契約情報は列ごとに上から詰め、項目の位置を左右にずらさない */
+/* 3列のグループは列ごとに上から詰め、項目の位置を左右にずらさない */
 @container (width > 920px) {
-    .mado-subsection-contract-info {
+    .mado-subsection-three-columns {
         grid-auto-flow: row dense;
     }
 
-    .mado-subsection-contract-info > [data-mado-contract-column="1"] {
+    .mado-subsection-three-columns > [data-mado-subsection-column="1"] {
         grid-column: 1;
     }
 
-    .mado-subsection-contract-info > [data-mado-contract-column="2"] {
+    .mado-subsection-three-columns > [data-mado-subsection-column="2"] {
         grid-column: 2;
     }
 
-    .mado-subsection-contract-info > [data-mado-contract-column="3"] {
+    .mado-subsection-three-columns > [data-mado-subsection-column="3"] {
         grid-column: 3;
     }
 }
