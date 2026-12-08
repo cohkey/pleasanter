@@ -6,6 +6,7 @@
 ・項目の照合方法と再描画時の処理にコメントを追加する。
 ・ステータスと工事の日付欄の幅を揃え、申込受付の項目構成を修正する。
 ・入力幅を3段階で指定できるようにし、広い画面では編集領域を中央に寄せる。
+・添付ファイル欄を工事セクションの外に配置する。
 
 2026/12/07
 ・編集画面の既存項目をセクション内で業務別にまとめる。
@@ -20,8 +21,9 @@
     const siteId = document.getElementById('SiteId')?.value;
     if (!siteId) return;
     const rootSelector = '#FieldSetGeneral';
+    const fieldLabelSelector = ':scope > .field-label > label, :scope > .field-control .check-option .check-text';
 
-    // 見出し、配置クラス、項目の表示名を並べる。見出しが空の行は添付欄などに使う
+    // 見出し、配置クラス、項目の表示名を並べる
     const layout = [
         ['基本情報', [
             ['契約情報', 'mado-subsection-full mado-subsection-two-columns', ['ステータス', '地点番号', '契約主体', '申込種別']],
@@ -55,8 +57,7 @@
             ]],
             ['工事手配・登録', 'mado-subsection-checks', [
                 '計器取替工事', 'RSにて出向登録が完了', '異動登録完了'
-            ]],
-            ['', 'mado-subsection-full mado-subsection-checks', ['添付ファイルA']]
+            ]]
         ]]
     ];
 
@@ -89,11 +90,12 @@
 
     function arrangeEditor() {
         const root = document.querySelector(rootSelector);
-        if (!root || document.getElementById('SiteId')?.value !== siteId) return;
+        const panel = root?.querySelector(':scope > .tabs-panel-inner');
+        if (!panel || document.getElementById('SiteId')?.value !== siteId) return;
         root.classList.add('mado-demand-editor');
 
         const sectionIndex = indexByLabel(
-            root.querySelectorAll(':scope > .tabs-panel-inner > .section-fields-container'),
+            panel.querySelectorAll(':scope > .section-fields-container'),
             ':scope > div > .field-section'
         );
 
@@ -109,12 +111,10 @@
                 for (const [title, className] of definitions) {
                     const group = document.createElement('div');
                     group.className = ['mado-subsection', className].filter(Boolean).join(' ');
-                    if (title) {
-                        const heading = document.createElement('h3');
-                        heading.className = 'mado-subsection-title';
-                        heading.textContent = title;
-                        group.append(heading);
-                    }
+                    const heading = document.createElement('h3');
+                    heading.className = 'mado-subsection-title';
+                    heading.textContent = title;
+                    group.append(heading);
                     container.append(group);
                 }
                 section.prepend(container);
@@ -123,7 +123,7 @@
             // グループ内の項目と、Ajaxで標準セクション側に追加された項目の両方を照合する
             const fieldIndex = indexByLabel(
                 section.querySelectorAll(':scope > [id$="Field"], .mado-subsection > [id$="Field"]'),
-                ':scope > .field-label > label, :scope > .field-control .check-option .check-text'
+                fieldLabelSelector
             );
             definitions.forEach(([, , labels], index) => {
                 const group = container.children[index];
@@ -154,6 +154,16 @@
                 });
                 if (group.hidden !== hidden) group.hidden = hidden;
             });
+        }
+
+        const construction = sectionIndex.get('工事');
+        const attachment = indexByLabel(
+            panel.querySelectorAll(':scope > [id$="Field"]'),
+            fieldLabelSelector
+        ).get('添付ファイルA');
+        // セクション外に設定した標準の添付欄を、工事の直後に表示する
+        if (construction && attachment && construction.nextElementSibling !== attachment) {
+            construction.after(attachment);
         }
     }
 
