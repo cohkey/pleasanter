@@ -7,6 +7,7 @@
 ・ステータスと工事の日付欄の幅を揃え、申込受付の項目構成を修正する。
 ・入力幅を3段階で指定できるようにし、広い画面では編集領域を中央に寄せる。
 ・添付ファイル欄を工事セクションの外に配置する。
+・契約情報を3列にし、右列にエリア・支社名・店所を追加する。
 
 2026/12/07
 ・編集画面の既存項目をセクション内で業務別にまとめる。
@@ -23,10 +24,16 @@
     const rootSelector = '#FieldSetGeneral';
     const fieldLabelSelector = ':scope > .field-label > label, :scope > .field-control .check-option .check-text';
 
+    const contractColumns = [
+        ['ステータス', '申込種別'],
+        ['地点番号', '契約主体'],
+        ['エリア', '支社名', '店所']
+    ];
+
     // 見出し、配置クラス、項目の表示名を並べる
     const layout = [
         ['基本情報', [
-            ['契約情報', 'mado-subsection-full mado-subsection-two-columns', ['ステータス', '地点番号', '契約主体', '申込種別']],
+            ['契約情報', 'mado-subsection-full mado-subsection-three-columns mado-subsection-contract-info', contractColumns.flat()],
             ['需要者情報', '', ['需要者名（発電者名）', '住所', '電話番号', 'メールアドレス']],
             ['請求先情報', '', ['請求先', '請求先（カナ）', '請求先の電話番号', '請求先のメールアドレス']],
             ['工事・その他情報', 'mado-subsection-full mado-subsection-three-columns', ['工事希望', '工事希望年月日', '工事希望時間帯', '留意事項', '同意事項', '支払期日']]
@@ -67,6 +74,9 @@
         '地点番号': 'medium',
         '契約主体': 'medium',
         '申込種別': 'medium',
+        'エリア': 'medium',
+        '支社名': 'medium',
+        '店所': 'medium',
         '電話番号': 'small',
         '請求先の電話番号': 'small',
         'メールアドレス': 'medium',
@@ -125,13 +135,17 @@
                 section.querySelectorAll(':scope > [id$="Field"], .mado-subsection > [id$="Field"]'),
                 fieldLabelSelector
             );
-            definitions.forEach(([, , labels], index) => {
+            definitions.forEach(([title, , labels], index) => {
                 const group = container.children[index];
                 const fields = labels.flatMap(label => {
                     const field = fieldIndex.get(label);
                     if (!field) return [];
                     const width = inputWidths[label];
                     if (width) field.dataset.madoInputWidth = width;
+                    // 未設定や非表示の項目があっても、契約情報の左右の列を維持する
+                    if (title === '契約情報') {
+                        field.dataset.madoContractColumn = contractColumns.findIndex(column => column.includes(label)) + 1;
+                    }
                     return [field];
                 });
                 // 途中で表示名が変わった項目は標準のセクションに戻す。
@@ -139,6 +153,7 @@
                 for (const field of groupedFields) {
                     if (!fields.includes(field)) {
                         delete field.dataset.madoInputWidth;
+                        delete field.dataset.madoContractColumn;
                         section.append(field);
                     }
                 }
