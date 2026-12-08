@@ -1,42 +1,40 @@
+/* 登録先の編集フォーム幅を基準に、グループの列数を切り替える */
 .fieldset.mado-demand-editor {
-    --mado-form-background: #f7f6ef;
-    --mado-section-background: #dce0a4;
-    --mado-input-background: #e6eaf5;
-    --mado-input-border: #cbd1dd;
-    --mado-label-color: #44443c;
     box-sizing: border-box;
     min-width: 0;
     max-width: min(100%, calc(100vw - 52px));
     container-type: inline-size;
-    background: var(--mado-form-background);
 }
 
+/* 背景と影は大見出しを含むセクションの外枠に適用する */
 .mado-demand-editor .section-fields-container {
-    margin: 0;
-    padding: 0;
-    border: 0;
+    display: flow-root;
+    margin: 0 0 4px;
+    padding-bottom: 8px;
+    border-radius: 4px;
+    background-color: #fff7df;
+    box-shadow: 2px 1px 6px 1px #dcc7a0;
 }
 
-.mado-demand-editor .field-section {
-    display: flex;
+.mado-demand-editor label.field-section {
     box-sizing: border-box;
-    align-items: center;
-    min-height: 28px;
-    margin: 0;
-    padding: 0 14px;
-    border: 0;
+    width: 100%;
+    min-height: 30px;
+    margin: 0 0 15px;
+    padding: 3px 0 3px 10px;
+    border-bottom: 1px solid #c0c0c0;
     border-radius: 0;
-    background: var(--mado-section-background);
-    color: #414436;
-    font-size: 13px;
-    font-weight: 700;
+    background-color: #dce0a4;
+    color: #383838;
+    font-size: 0.9rem;
+    font-weight: bold;
 }
 
 .mado-subsections {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px 28px;
-    padding: 12px 20px 14px;
+    padding: 0 20px 8px;
 }
 
 .mado-subsection {
@@ -55,6 +53,10 @@
 
 .mado-subsection-full {
     grid-column: 1 / -1;
+}
+
+.mado-subsection-two-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .mado-subsection-three-columns {
@@ -95,6 +97,7 @@
     content: "";
 }
 
+/* 標準の項目ラッパーをラベル列と入力列に分ける */
 .mado-subsection > [id$="Field"]:not([hidden], .hidden) {
     display: grid;
     grid-template-columns: var(--mado-label-width) minmax(0, 1fr);
@@ -105,7 +108,7 @@
     clear: none;
     width: 100%;
     min-width: 0;
-    min-height: 25px;
+    min-height: 30px;
     height: auto;
     margin: 0;
     padding: 0;
@@ -125,40 +128,22 @@
 }
 
 .mado-subsection :is(.field-label > label, .check-text) {
-    color: var(--mado-label-color);
-    font-size: 11.5px;
-    font-weight: 400;
-    line-height: 1.35;
     white-space: normal;
     overflow-wrap: anywhere;
 }
 
 .mado-subsection :is(.input-field, .select-field, .date-field) {
     display: block;
-    position: relative;
     width: 100%;
     max-width: var(--mado-input-width);
     margin: 0;
 }
 
+/* 標準の見た目を保ち、入力欄の幅だけを列に合わせる */
 .mado-subsection :is(.control-textbox, .control-dropdown) {
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
-    min-height: 0;
-    height: 25px;
-    margin: 0;
-    padding: 0 7px;
-    border: 1px solid var(--mado-input-border);
-    border-radius: 2px;
-    background: var(--mado-input-background);
-    color: #62656c;
-    font-size: 11px;
-    box-shadow: none;
-}
-
-.mado-subsection .control-textbox::placeholder {
-    color: transparent;
 }
 
 .mado-subsection [data-mado-input-width="wide"] {
@@ -171,25 +156,6 @@
 
 .mado-subsection [data-mado-input-width="status"] {
     --mado-input-width: 160px;
-}
-
-.mado-subsection .control-dropdown {
-    appearance: none;
-    padding-right: 22px;
-}
-
-.mado-subsection .select-field::after {
-    position: absolute;
-    z-index: 3;
-    top: 8px;
-    right: 10px;
-    width: 5px;
-    height: 5px;
-    border: solid #666;
-    border-width: 0 1px 1px 0;
-    transform: rotate(45deg);
-    pointer-events: none;
-    content: "";
 }
 
 .mado-subsection .field-control .container-radio {
@@ -206,12 +172,10 @@
     min-width: 64px;
     margin: 0;
     padding: 0;
-    color: #555;
-    font-size: 11.5px;
-    font-weight: 400;
     white-space: nowrap;
 }
 
+/* 標準のチェック欄はラベルと操作部品が一体なので、項目の両列を使う */
 .mado-subsection > [id$="Field"]:has(.check-option) > .field-control {
     grid-column: 1 / -1;
 }
@@ -240,55 +204,6 @@
     grid-column: 2;
 }
 
-.mado-subsection .field-control :is(.container-radio .radio-icon, .check-option .check-icon) {
-    display: inline-flex;
-    width: auto;
-    height: auto;
-    margin: 0;
-    padding: 0;
-    background: none;
-}
-
-.mado-subsection .field-control :is(.container-radio .radio-icon, .check-option .check-icon)::before,
-.mado-subsection .field-control :is(.container-radio .radio-icon, .check-option .check-icon)::after {
-    display: none;
-}
-
-.mado-subsection .field-control :is(.radio-icon > .control-radio, .check-icon > .control-checkbox) {
-    display: inline-block;
-    position: static;
-    appearance: auto;
-    clip: auto;
-    opacity: 1;
-    width: 13px;
-    height: 13px;
-    margin: 0;
-    accent-color: #34434e;
-}
-
-.mado-subsection .field-control .check-icon > .control-checkbox {
-    appearance: none;
-    box-sizing: border-box;
-    width: 14px;
-    height: 14px;
-    border: 1px solid #b9c0cd;
-    border-radius: 2px;
-    background: var(--mado-input-background);
-}
-
-.mado-subsection .field-control .check-icon > .control-checkbox:checked {
-    appearance: auto;
-}
-
-.mado-demand-editor .mado-construction-section:empty::after {
-    display: block;
-    padding: 8px 0;
-    color: #888;
-    text-align: center;
-    font-size: 11px;
-    content: "既存の工事関連項目を配置（項目名未確認）";
-}
-
 @container (max-width: 920px) {
     .mado-subsections {
         gap: 14px 18px;
@@ -302,6 +217,7 @@
 
 @container (max-width: 760px) {
     .mado-subsections,
+    .mado-subsection-two-columns,
     .mado-subsection-three-columns {
         grid-template-columns: minmax(0, 1fr);
     }
