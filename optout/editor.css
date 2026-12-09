@@ -40,6 +40,11 @@
     padding-bottom: 8px;
 }
 
+/* 基本情報では、全幅と半幅のグループが切り替わる位置に余白を足す */
+.mado-subsections:has(> .mado-subsection-full) {
+    row-gap: clamp(20px, 2cqw, 24px);
+}
+
 .mado-subsection {
     --mado-label-width: clamp(96px, 13cqw, 160px);
     --mado-input-width: 200px;
