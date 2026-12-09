@@ -165,15 +165,16 @@
 }
 
 .mado-subsection [data-mado-input-width="large"] {
-    --mado-input-width: none;
+    --mado-input-width: 560px;
 }
 
 .mado-subsection [data-mado-input-width="small"] {
     --mado-input-width: 180px;
 }
 
+/* 入力列が広いときはミディアムも伸ばし、ラージとの差を抑える */
 .mado-subsection [data-mado-input-width="medium"] {
-    --mado-input-width: 280px;
+    --mado-input-width: clamp(280px, 76%, 440px);
 }
 
 .mado-subsection .field-control .container-radio {
