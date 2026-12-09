@@ -2,15 +2,8 @@
 .fieldset.mado-demand-editor {
     box-sizing: border-box;
     min-width: 0;
-    max-width: min(100%, 1320px, calc(100vw - 52px));
+    max-width: min(100%, calc(100vw - 52px));
     container-type: inline-size;
-}
-
-/* 標準画面の最小幅が効く画面でも、編集欄が右へずれないようにする */
-@media (min-width: 1372px) {
-    .fieldset.mado-demand-editor {
-        margin-inline: auto;
-    }
 }
 
 /* 背景と影は大見出しを含むセクションの外枠に適用する */
@@ -37,11 +30,16 @@
     font-weight: bold;
 }
 
+/* 編集領域が760pxを超えた分だけ、項目の左右に余白を足す */
+.mado-demand-editor .section-fields-container > .section-fields {
+    padding-inline: clamp(10px, calc(10px + (100cqw - 760px) * 0.07), 64px);
+}
+
 .mado-subsections {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px 28px;
-    padding: 0 20px 8px;
+    padding-bottom: 8px;
 }
 
 .mado-subsection {
@@ -229,7 +227,6 @@
 @container (max-width: 920px) {
     .mado-subsections {
         gap: 14px 18px;
-        padding-inline: 14px;
     }
 
     .mado-subsection-three-columns {
