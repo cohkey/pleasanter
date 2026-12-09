@@ -16,18 +16,16 @@
     box-shadow: 2px 1px 6px 1px #dcc7a0;
 }
 
+/* セクション見出し */
 .mado-demand-editor label.field-section {
-    box-sizing: border-box;
     width: 100%;
-    min-height: 30px;
-    margin: 0 0 15px;
-    padding: 3px 0 3px 10px;
-    border-bottom: 1px solid #c0c0c0;
-    border-radius: 0;
-    background-color: #dce0a4;
+    margin: 0 0 15px 0;
+    padding: 3px 0px 3px 10px;
     color: #383838;
     font-size: 0.9rem;
     font-weight: bold;
+    border-radius: 0;
+    border-bottom: solid 1px #c0c0c0;
 }
 
 /* 編集領域が760pxを超えた分だけ、項目の左右に余白を足す */
