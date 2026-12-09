@@ -83,7 +83,7 @@
 }
 
 .mado-subsection-contract {
-    --mado-label-width: clamp(112px, 19cqw, 230px);
+    --mado-label-width: clamp(112px, 21cqw, 260px);
     --mado-input-width: 220px;
 }
 
@@ -148,6 +148,11 @@
 .mado-subsection :is(.field-label > label, .check-text) {
     white-space: normal;
     overflow-wrap: anywhere;
+}
+
+/* 契約確認の長いラベルは、折り返すときに末尾の文字だけが残らないようにする */
+.mado-subsection-contract .field-label {
+    text-wrap: balance;
 }
 
 .mado-subsection :is(.input-field, .select-field, .date-field) {
