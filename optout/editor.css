@@ -42,7 +42,11 @@
 
 /* 基本情報では、全幅と半幅のグループが切り替わる位置に余白を足す */
 .mado-subsections:has(> .mado-subsection-full) {
-    row-gap: clamp(20px, 2cqw, 24px);
+    row-gap: clamp(24px, 2.4cqw, 28px);
+}
+
+.mado-subsections:has(> .mado-subsection-full) > .mado-subsection {
+    row-gap: 8px;
 }
 
 .mado-subsection {
