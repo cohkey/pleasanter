@@ -2,15 +2,8 @@
 .fieldset.mado-demand-editor {
     box-sizing: border-box;
     min-width: 0;
-    max-width: min(100%, 1320px, calc(100vw - 52px));
+    max-width: min(100%, calc(100vw - 52px));
     container-type: inline-size;
-}
-
-/* 標準画面の最小幅が効く画面でも、編集欄が右へずれないようにする */
-@media (min-width: 1372px) {
-    .fieldset.mado-demand-editor {
-        margin-inline: auto;
-    }
 }
 
 /* 背景と影は大見出しを含むセクションの外枠に適用する */
@@ -23,25 +16,37 @@
     box-shadow: 2px 1px 6px 1px #dcc7a0;
 }
 
+/* セクション見出し */
 .mado-demand-editor label.field-section {
-    box-sizing: border-box;
     width: 100%;
-    min-height: 30px;
-    margin: 0 0 15px;
-    padding: 3px 0 3px 10px;
-    border-bottom: 1px solid #c0c0c0;
-    border-radius: 0;
-    background-color: #dce0a4;
+    margin: 0 0 15px 0;
+    padding: 3px 0px 3px 10px;
     color: #383838;
     font-size: 0.9rem;
     font-weight: bold;
+    border-radius: 0;
+    border-bottom: solid 1px #c0c0c0;
+}
+
+/* 編集領域が760pxを超えた分だけ、項目の左右に余白を足す */
+.mado-demand-editor .section-fields-container > .section-fields {
+    padding-inline: clamp(10px, calc(10px + (100cqw - 760px) * 0.07), 64px);
 }
 
 .mado-subsections {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px 28px;
-    padding: 0 20px 8px;
+    padding-bottom: 8px;
+}
+
+/* 基本情報では、全幅と半幅のグループが切り替わる位置に余白を足す */
+.mado-subsections:has(> .mado-subsection-full) {
+    row-gap: clamp(24px, 2.4cqw, 28px);
+}
+
+.mado-subsections:has(> .mado-subsection-full) > .mado-subsection {
+    row-gap: 8px;
 }
 
 .mado-subsection {
@@ -87,7 +92,7 @@
 }
 
 .mado-subsection-contract {
-    --mado-label-width: clamp(112px, 19cqw, 230px);
+    --mado-label-width: clamp(112px, 21cqw, 260px);
     --mado-input-width: 220px;
 }
 
@@ -154,6 +159,11 @@
     overflow-wrap: anywhere;
 }
 
+/* 契約確認の長いラベルは、折り返すときに末尾の文字だけが残らないようにする */
+.mado-subsection-contract .field-label {
+    text-wrap: balance;
+}
+
 .mado-subsection :is(.input-field, .select-field, .date-field) {
     display: block;
     width: 100%;
@@ -169,15 +179,16 @@
 }
 
 .mado-subsection [data-mado-input-width="large"] {
-    --mado-input-width: none;
+    --mado-input-width: 560px;
 }
 
 .mado-subsection [data-mado-input-width="small"] {
     --mado-input-width: 180px;
 }
 
+/* 入力列が広いときはミディアムも伸ばし、ラージとの差を抑える */
 .mado-subsection [data-mado-input-width="medium"] {
-    --mado-input-width: 280px;
+    --mado-input-width: clamp(280px, 76%, 440px);
 }
 
 .mado-subsection .field-control .container-radio {
@@ -229,7 +240,6 @@
 @container (max-width: 920px) {
     .mado-subsections {
         gap: 14px 18px;
-        padding-inline: 14px;
     }
 
     .mado-subsection-three-columns {
