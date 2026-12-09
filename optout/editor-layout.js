@@ -3,6 +3,7 @@
 2026/12/09
 ・電話番号の入力幅をメールアドレスと同じミディアムに揃える。
 ・契約情報の申込種別の下に担当者を配置する。
+・添付欄を工事の直後に独立して表示する配置に戻す。
 
 2026/12/08
 ・工事セクションと添付欄の配置を追加する。
@@ -29,6 +30,7 @@
     const siteId = document.getElementById('SiteId')?.value;
     if (!siteId) return;
     const rootSelector = '#FieldSetGeneral';
+    const fieldLabelSelector = ':scope > .field-label > label, :scope > .field-control .check-option .check-text';
 
     // 各グループの項目を左の列から並べ、各列には表示名を上から順に書く
     const layout = [
@@ -142,7 +144,7 @@
             // グループ内の項目と、Ajaxで標準セクション側に追加された項目の両方を照合する
             const fieldIndex = indexByLabel(
                 section.querySelectorAll(':scope > [id$="Field"], .mado-subsection > [id$="Field"]'),
-                ':scope > .field-label > label, :scope > .field-control .check-option .check-text'
+                fieldLabelSelector
             );
             definitions.forEach(([, , columns], index) => {
                 const group = container.children[index];
@@ -179,6 +181,16 @@
                 });
                 if (group.hidden !== hidden) group.hidden = hidden;
             });
+        }
+
+        const construction = sectionIndex.get('工事');
+        const attachment = indexByLabel(
+            panel.querySelectorAll(':scope > [id$="Field"]'),
+            fieldLabelSelector
+        ).get('添付ファイルA');
+        // セクション外に設定した標準の添付欄を、工事の直後に表示する
+        if (construction && attachment && construction.nextElementSibling !== attachment) {
+            construction.after(attachment);
         }
     }
 
