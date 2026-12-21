@@ -5,12 +5,27 @@
 ## 設定
 
 1. ステータス（小項目）を分類B、完了の保存値を `090` にする。日付Vを完了日として有効化し、時刻なし、必須なし、既定値なしとする。一般利用者による書き換えを避け、同じ項目に別の計算や転記を設定しない。
-2. `completion-date.js` を「作成前」「更新前」の両方に登録。ステータスを決める既存処理があればその後で実行する。新規完了・再完了は当日、完了継続は保存済みの日付、未完了は空欄。既存の完了日不明データは補完しない。
-3. 業務側の「ビュー処理時」に既存の [serverScriptLogger.js](https://github.com/cohkey/pleasanter/blob/899dd8cb03e7a0aaf651c8002a0e4e2399f7c604/scripts-log/serverScriptLogger.js) とログサイト設定を読み込み、その後に `expiration-candidates.js` を置く。検証では同じSS内で順に連結した。既に読み込む環境では二重定義しない。既定の1234を使用せず、既存の設定または `setScriptLogConfig({ logSiteId: 実際のログサイトID })` を使用。
-4. ログ側は [serverScriptLogReceiver.js](https://github.com/cohkey/pleasanter/blob/899dd8cb03e7a0aaf651c8002a0e4e2399f7c604/scripts-log/serverScriptLogReceiver.js) を「サイト設定の読み込み時」に設定する。閲覧者のログ作成権限と、ログ詳細の閲覧範囲を確認する。CS集約には渡さず、一覧の通常GETごとに1件保存する。再表示すれば同じ候補も再記録する。
+2. 旧版の即時実行SSを置き換える。各イベントで [serverScriptLogger.js](../scripts-log/serverScriptLogger.js) と既存の `SCRIPT_LOG_SITE_ID`（ログテーブルのサイトID）を先に読み込む。同一イベントでロガーを二重定義しない。関数定義と呼び出し側は同じスコープに置く。
+3. 「作成前」「更新前」で `completion-date.js` を読み込み、各イベントの既存の `runEvent` の配列に次のステップを1回追加する。ステータス確定処理の後に置き、既存のログ設定は維持する。新規完了・再完了は当日、完了継続は保存済みの日付、未完了は空欄。既存の完了日不明データは補完しない。
+
+```javascript
+{
+    name: 'setCompletionDate',
+    label: '完了日の設定',
+    action: setCompletionDate
+},
+```
+
+4. 「ビュー処理時」で `expiration-candidates.js`、`when-view-processing.js` の順に読み込む。前者は関数定義のみ。後者は一覧の通常GETに限りイベントを呼び出す。既存のビュー処理がある場合は、候補用の条件で他の処理を止めない。ログ側は [serverScriptLogReceiver.js](../scripts-log/serverScriptLogReceiver.js) を「サイト設定の読み込み時」に設定する。ログ作成権限と閲覧範囲を確認する。候補は `deferToClient: false` で一覧表示ごとに1件のログにまとめる。再表示時は再記録する。
 5. 経過期間は EXPIRATION_VALUE（正の整数）と EXPIRATION_UNIT（day、week、month、year）で指定。初期値は1日。月・年は応当日がなければ月末に満了する。例として1月31日完了の1か月後は2月末。
 
-## 検証結果
+## runEvent移行後の確認（2026/12/21）
+
+- Pleasanter 1.4.23.3で新規完了、解除、再完了を確認。新規・編集画面のGETでは候補ログなし。一覧表示では候補216件のIDと完了日がSQL集計と一致し、0件でもinfoが1件保存された。
+- 旧設定の「ビュー処理時」が作成・更新用SSにも残り、共通ロガーの二重定義でエラーになった。実行条件の重複を解消して再検証した。
+- `node --test expiration-preview/expiration.test.cjs` で日付境界、読み込み時の副作用、イベント条件を含む10件が合格。
+
+## 初版の検証結果（2026/12/18）
 
 Docker版 Pleasanter 1.4.23.3 / PostgreSQL 16。専用の記録テーブル 848271、ログ 848272、テストユーザを使用。削除禁止のため検証データは残している。登録・更新はローカル検証用API、一覧は一般ユーザのログインセッションでHTTP GET、保存結果はAPIとDBで確認。SS自体にAPIキーは不要。
 
