@@ -1,13 +1,22 @@
 /*
  * 変更履歴
+ * 2026/12/22
+ * ・確認用ビューを表示専用にし、削除は通常一覧のGETに限定
  * 2026/12/21
  * ・一覧表示の通常GETでのみ削除候補の抽出を実行
  */
 function onWhenViewProcessing() {
     if (context.Controller !== 'items' || context.Action !== 'index' ||
-        context.HttpMethod !== 'GET' || context.Ajax || Number(context.Id) !== Number(context.SiteId)) return;
+        Number(context.Id) !== Number(context.SiteId)) return;
 
     try {
+        // ビューの切り替え時にも絞り込みを反映する。ここでは削除しない
+        if (EXPIRATION_PREVIEW_VIEW_ID > 0 && Number(view.Id) === EXPIRATION_PREVIEW_VIEW_ID) {
+            getExpirationCandidates(null, true);
+            return;
+        }
+        if (context.HttpMethod !== 'GET' || context.Ajax) return;
+        if (EXPIRATION_DELETE_SITE_ID > 0 && view.Id !== 0) return;
         runEvent(context, 'when-view-processing', [
             {
                 name: 'getExpirationCandidates',
@@ -20,7 +29,10 @@ function onWhenViewProcessing() {
             enableConsoleLog: false
         });
     } catch (error) {
-        // runEventのfinallyでログ保存に失敗しても一覧を表示する
+        // ログ保存やビュー設定に失敗しても一覧を表示する
+        if (EXPIRATION_PREVIEW_VIEW_ID > 0 && Number(view.Id) === EXPIRATION_PREVIEW_VIEW_ID) {
+            context.AddMessage('削除候補の絞り込みに失敗しました。', 'alert-error');
+        }
         context.Log('削除候補のイベント実行失敗 ' + String(error));
     }
 }
