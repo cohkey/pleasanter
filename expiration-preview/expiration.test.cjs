@@ -1,6 +1,7 @@
 /*
  * 変更履歴
  * 2026/12/22
+ * ・一覧のログ引き渡しとコンソール出力の既定値を検証
  * ・削除フラグの型と実行元サイトの切り替えを検証
  * ・削除上限、再確認、権限、失敗時の表示とビュー分離を検証
  * 2026/12/21
@@ -68,7 +69,7 @@ test('読み込みだけでは処理せず、完了日を作成・維持・解�
     assert.ok(ss.model.DateV);
 });
 
-test('一覧GETだけで1回起動し、0件でもSSでログを保存する', () => {
+test('一覧GETだけで1回起動し、0件でもCSへのログ引き渡しとコンソール出力を有効にする', () => {
     const calls = [];
     const lines = [];
     const ss = {
@@ -76,7 +77,7 @@ test('一覧GETだけで1回起動し、0件でもSSでログを保存する', (
         context: { Controller: 'items', Action: 'index', HttpMethod: 'GET', Id: 1, SiteId: 1 },
         items: { Get: () => [] },
         runEvent(ctx, event, steps, options) {
-            calls.push([event, options.logSiteId, options.deferToClient]);
+            calls.push([event, options.logSiteId, options.deferToClient, options.enableConsoleLog]);
             steps[0].action({ info(line) { lines.push(line); } });
         }
     };
@@ -87,7 +88,7 @@ test('一覧GETだけで1回起動し、0件でもSSでログを保存する', (
         ss.context = { ...initial, ...change };
         ss.onWhenViewProcessing();
     }
-    assert.deepEqual(calls, [['when-view-processing', 2, false]]);
+    assert.deepEqual(calls, [['when-view-processing', 2, true, true]]);
     assert.equal(lines.length, 1);
     assert.match(lines[0], /削除候補 0件/);
 });
