@@ -1,6 +1,7 @@
 /*
  * 変更履歴
  * 2026/12/22
+ * ・保存済みビューの除外判定を削除フラグに合わせる
  * ・確認用ビューを表示専用にし、削除は通常一覧のGETに限定
  * 2026/12/21
  * ・一覧表示の通常GETでのみ削除候補の抽出を実行
@@ -16,7 +17,7 @@ function onWhenViewProcessing() {
             return;
         }
         if (context.HttpMethod !== 'GET' || context.Ajax) return;
-        if (EXPIRATION_DELETE_SITE_ID > 0 && view.Id !== 0) return;
+        if (DELETE_ENABLED === true && view.Id !== 0) return;
         runEvent(context, 'when-view-processing', [
             {
                 name: 'getExpirationCandidates',

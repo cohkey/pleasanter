@@ -1,14 +1,14 @@
 /*
  * 変更履歴
  * 2026/12/22
+ * ・実行元テーブルの削除を真偽値で切り替える
  * ・候補ビューと、権限と期限を再確認してからの論理削除を追加
  * 2026/12/21
  * ・一覧イベントからloggerを受け取って候補を記録
  * 2026/12/18
  * ・一覧初回表示時に期限を迎えた完了レコードをログに記録
  */
-// 0のままでは削除しない。論理削除を許可する記録テーブルのサイトIDを指定
-const EXPIRATION_DELETE_SITE_ID = 0;
+const DELETE_ENABLED = false; // trueで実行元テーブルの論理削除を有効化
 const EXPIRATION_PREVIEW_VIEW_ID = 0; // 確認用ビューのID。0は未使用
 
 function getExpirationCandidates(logger, previewOnly = false) {
@@ -21,11 +21,11 @@ function getExpirationCandidates(logger, previewOnly = false) {
     const maxPages = 10;
     const deleteLimit = 5;
     const siteId = Number(context.SiteId);
-    const deleting = !previewOnly && EXPIRATION_DELETE_SITE_ID > 0 &&
-        siteId === EXPIRATION_DELETE_SITE_ID;
+    const deleting = !previewOnly && DELETE_ENABLED === true;
 
     // 既存のイベントから直接呼ばれても内部検索や別ビューでは削除しない
-    if (deleting && (context.Controller !== 'items' || context.Action !== 'index' ||
+    if (deleting && (!Number.isSafeInteger(siteId) || siteId <= 0 ||
+        context.Controller !== 'items' || context.Action !== 'index' ||
         context.HttpMethod !== 'GET' || context.Ajax || Number(context.Id) !== siteId ||
         typeof view === 'undefined' || view.Id !== 0)) return;
 
