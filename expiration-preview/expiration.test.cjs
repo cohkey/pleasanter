@@ -1,5 +1,7 @@
 /*
  * 変更履歴
+ * 2026/12/22
+ * ・削除上限、再確認、権限、失敗時の表示とビュー分離を検証
  * 2026/12/21
  * ・関数定義時の副作用と一覧イベントの呼び出し条件を検証
  * 2026/12/18
@@ -87,4 +89,81 @@ test('一覧GETだけで1回起動し、0件でもSSでログを保存する', (
     assert.deepEqual(calls, [['when-view-processing', 2, false]]);
     assert.equal(lines.length, 1);
     assert.match(lines[0], /削除候補 0件/);
+});
+
+function simulate({ site = 42, permission = () => 15, change = row => row,
+    remove = () => true, viewId = 0, ajax = false } = {}) {
+    const messages = [];
+    const attempts = [];
+    const errors = [];
+    const rows = Array.from({ length: 8 }, (_, i) => ({
+        ResultId: i + 1, SiteId: 42, ClassB: '090', DateV: new Date('2020-01-01')
+    }));
+    let searches = 0;
+    let checks = 0;
+    const ss = {
+        SCRIPT_LOG_SITE_ID: 7, view: { Id: viewId, Filters: {} },
+        context: { Controller: 'items', Action: 'index', HttpMethod: 'GET', Ajax: ajax,
+            Id: 42, SiteId: 42, UserId: 11, AddMessage: (...args) => messages.push(args) },
+        items: {
+            GetSite: () => [{ SiteSettings: { PermissionType: { ToString: () => permission(++checks) } } }],
+            Get(id) {
+                if (id === 42) { searches++; return rows; }
+                return [change({ ...rows[id - 1] })];
+            },
+            Delete(id) { attempts.push(id); return remove(id); }
+        },
+        runEvent(ctx, event, steps) {
+            steps[0].action({ info() {}, error(message) { errors.push(message); } });
+        }
+    };
+    const body = source.replace('DELETE_SITE_ID = 0', 'DELETE_SITE_ID = ' + site)
+        .replace('VIEW_ID = 0', 'VIEW_ID = 3');
+    vm.runInNewContext(body + '\n' + runner, ss);
+    return { messages, attempts, errors, searches, filters: ss.view.Filters };
+}
+
+test('既定値・別サイト・別ビュー・Ajax・権限なしでは削除しない', () => {
+    for (const options of [{ site: 0 }, { site: 43 }, { viewId: 4 }, { ajax: true }, { permission: () => 1 }]) {
+        const result = simulate(options);
+        assert.deepEqual(result.attempts, []);
+        assert.deepEqual(result.messages, []);
+    }
+    assert.equal(simulate({ permission: () => 1 }).searches, 0);
+});
+
+test('候補ビューはリロードでもAjaxでも絞り込みのみ', () => {
+    for (const ajax of [true, false]) {
+        const result = simulate({ viewId: 3, ajax });
+        assert.equal(result.filters.ClassB, '["090"]');
+        assert.match(result.filters.DateV, /23:59:59.999/);
+        assert.equal(result.searches, 0);
+        assert.deepEqual(result.attempts, []);
+    }
+});
+
+test('1回5件までで成功メッセージは1回', () => {
+    const result = simulate();
+    assert.deepEqual(result.attempts, [1, 2, 3, 4, 5]);
+    assert.deepEqual(result.messages, [['期限切れの完了レコードを5件削除しました。', 'alert-success']]);
+});
+
+test('再取得時のステータス・日付・所属サイト・ロック・消失を確認', () => {
+    const result = simulate({ change: row => [
+        { ...row, ClassB: '010' }, { ...row, DateV: new Date('2021-01-01') },
+        { ...row, SiteId: 43 }, { ...row, Locked: true }, undefined
+    ][row.ResultId - 1] });
+    assert.deepEqual(result.attempts, []);
+    assert.deepEqual(result.messages, []);
+});
+
+test('処理途中の権限喪失・拒否・例外で中断し成功分だけを報告', () => {
+    for (const options of [{ permission: n => n < 3 ? 15 : 1 },
+        { remove: id => id === 1 }, { remove(id) { if (id === 2) throw Error('stop'); return true; } }]) {
+        const result = simulate(options);
+        assert.deepEqual(result.attempts, options.permission ? [1] : [1, 2]);
+        assert.equal(result.errors.length, 1);
+        assert.equal(result.messages[0][1], 'alert-error');
+        assert.match(result.messages[0][0], /1件削除しました。.*中断/);
+    }
 });
