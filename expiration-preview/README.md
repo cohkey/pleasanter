@@ -39,7 +39,7 @@
 },
 ```
 
-4. 「ビュー処理時」で `expiration-candidates.js`、`when-view-processing.js` の順に読み込む。前者は関数定義のみ。後者は候補ビューの表示と通常一覧GETの処理を振り分ける。既存のビュー処理がある場合は、候補用の条件で他の処理を止めない。ログ側は [serverScriptLogReceiver.js](../scripts-log/serverScriptLogReceiver.js) を「サイト設定の読み込み時」に設定する。ログ作成権限と閲覧範囲を確認する。候補は `deferToClient: false` で一覧表示ごとに1件のログにまとめる。再表示時は再記録する。既存の一覧CSでログを集約する場合は、現在の設定（deferToClient: true、enableConsoleLog: true）を維持する。
+4. 「ビュー処理時」で `expiration-candidates.js`、`when-view-processing.js` の順に読み込む。前者は関数定義のみ。後者は候補ビューの表示と通常一覧GETの処理を振り分ける。既存のビュー処理がある場合は、候補用の条件で他の処理を止めない。ログ側は [serverScriptLogReceiver.js](../scripts-log/serverScriptLogReceiver.js) を「サイト設定の読み込み時」に設定する。ログ作成権限と閲覧範囲を確認する。一覧の既定値は `deferToClient: true`、`enableConsoleLog: true`。通常の候補ログはコンソールに出力し、一覧CSの `on_grid_load` で `runClientEvent` に `includeServerLog: true` とログサイトIDを指定してまとめて保存する。既存の呼び出しがあれば追加不要。CSで取り込まない場合は `deferToClient: false` にしてSSで保存する。
 5. 経過期間は EXPIRATION_VALUE（正の整数）と EXPIRATION_UNIT（day、week、month、year）で指定。初期値は1日。月・年は応当日がなければ月末に満了する。例として1月31日完了の1か月後は2月末。
 
 ## runEvent移行後の確認（2026/12/21）
