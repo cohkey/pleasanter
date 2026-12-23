@@ -25,16 +25,7 @@
 
 ## 一覧の所属チェック
 
-1. 「画面表示の前」で定数、既存のサイトIDマップとSSロガー、通知本体、所属チェックを読み込む。既存の before-display の runEvent の処理配列に次の要素を追加する。通知送信イベントは更新後だけに残す。
-
-```js
-{
-    name: 'checkNotificationDepartmentsOnGrid',
-    label: '通知先ユーザの所属チェック',
-    action: checkNotificationDepartmentsOnGrid
-}
-```
-
+1. SS「画面表示の前」で共通定数、サイトIDマップ、SSロガー、既存の `checkGMUser` と `storeTenshoDeptIds` の定義、通知本体、所属チェックを先に読み込む。既存の `event/before-display` を [before-display.js](events/before-display.js) で差し替える。既存の2処理の後に一覧だけ所属チェックを呼び出す。二重登録や手動追記は不要。通知送信イベントは更新後だけに残す。
 2. 一覧のスクリプトに [表示用CS](group-validation/group-validation-display.js) を登録し、既存の `$p.events.on_grid_load` の先頭に `displayNotificationDepartmentsOnGrid();` を追加する。スタイルの一覧に [CSS](group-validation/group-validation.css) を登録する。
 3. ビュー処理時のイベントを同梱版に更新し、旧一覧チェックを外す。更新後も共通定数、通知本体、所属チェックをセットで反映する。
 
