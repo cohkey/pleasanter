@@ -37,7 +37,8 @@ jobs:
         run: node --test sk/ServerScripts/notification/test/realtime-notification.test.cjs
       - name: Check grid validation
         run: |
-          node --check sk/Scripts/group-validation-display.js
+          node --check sk/Scripts/group-validation/group-validation-display.js
+          node --check sk/Scripts/events/on-grid-load.js
           node --test sk/ServerScripts/group-validation/group-validation.test.cjs
       - name: Run expiration tests
         run: node --test sk/ServerScripts/expiration/expiration.test.cjs
