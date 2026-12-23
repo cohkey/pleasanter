@@ -6,7 +6,7 @@
 
 ## 更新後イベントへの組み込み
 
-既存の [SSロガー](../../scripts-log/serverScriptLogger.js) を更新後スクリプトと同じスコープに読み込む。既存の `runEvent(context, "after-update", steps, options)` の通知ステップを次の形にする。中継関数を使う場合は `logger => sendRealtimeNotification(logger)` として引数を渡す。
+既存の [SSロガー](../../../scripts-log/serverScriptLogger.js) を更新後スクリプトと同じスコープに読み込む。既存の `runEvent(context, "after-update", steps, options)` の通知ステップを次の形にする。中継関数を使う場合は `logger => sendRealtimeNotification(logger)` として引数を渡す。
 
 ```js
 {
@@ -52,7 +52,7 @@
 
 ## デバッグ設定
 
-共通定数（sk/config/constants.js）の設定を切り替える。送信を切り替える`NOTIFICATION_TEST_MODE`とは独立している。旧SEND_ENABLEDは廃止。[送信モード](SEND-MODES.md)を参照。
+共通定数（sk/ServerScripts/config/constants.js）の設定を切り替える。送信を切り替える`NOTIFICATION_TEST_MODE`とは独立している。旧SEND_ENABLEDは廃止。[送信モード](SEND-MODES.md)を参照。
 
 ```js
 const NOTIFICATION_DEBUG = false; // 通常運用
