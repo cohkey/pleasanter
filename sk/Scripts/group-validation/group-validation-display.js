@@ -1,6 +1,7 @@
 /*
  * 変更履歴
  * 2026/12/23
+ * ・所属の問題と確認未完了を区別し、組織別の設定への案内を追加
  * ・一覧の集計下に所属チェック結果とメール通知設定へのリンクを表示
  */
 // 一覧の既存on_grid_loadから呼び出す
@@ -9,7 +10,7 @@ function displayNotificationDepartmentsOnGrid() {
     if (!container) return;
     const panel = document.getElementById('mado-department-check') || document.createElement('div');
     panel.id = 'mado-department-check';
-    panel.dataset.status = 'warning';
+    panel.setAttribute('role', 'status');
     panel.replaceChildren();
     container.before(panel);
 
@@ -19,31 +20,57 @@ function displayNotificationDepartmentsOnGrid() {
     } catch {
         result = null;
     }
-    if (!Array.isArray(result?.records) || typeof result.incomplete !== 'boolean') {
-        panel.textContent = '通知先チェック結果　確認未完了';
+
+    const valid = Array.isArray(result?.records) && typeof result.incomplete === 'boolean';
+    const records = valid ? result.records.filter(record =>
+        Number.isSafeInteger(record?.id) && record.id > 0 && typeof record.name === 'string') : [];
+    const incomplete = !valid || result.incomplete || records.length !== result.records.length;
+    const count = records.length;
+    panel.dataset.status = count ? 'error' : incomplete ? 'warning' : 'ok';
+
+    const message = document.createElement('div');
+    const title = document.createElement('strong');
+    message.append(title);
+    panel.append(message);
+    if (!count) {
+        if (incomplete) {
+            title.textContent = 'メール通知先の所属チェックが完了しませんでした';
+            message.append('確認できていない設定があります。管理者に連絡してください。');
+        } else {
+            title.textContent = 'メール通知先の所属に問題はありません';
+        }
         return;
     }
 
-    const count = result.records.length;
-    panel.dataset.status = count ? 'error' : result.incomplete ? 'warning' : 'ok';
-    const status = count ? `要確認（${count}件）` : result.incomplete ? '' : '正常';
-    panel.textContent = '通知先チェック結果　' + status + (result.incomplete ? ' 確認未完了' : '');
-    if (!count) return;
+    title.textContent = `メール通知設定の確認が必要です（${count}件）`;
+    message.append('通知先ユーザの所属が設定と異なるか、所属を確認できません。');
+    if (incomplete) {
+        const note = document.createElement('p');
+        note.textContent = '未確認の設定もあります。表示件数は確認できた範囲です。';
+        message.append(note);
+    }
 
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = '詳細';
+    button.textContent = '対象の組織を表示';
+    button.setAttribute('aria-haspopup', 'dialog');
     const dialog = document.createElement('dialog');
     const heading = document.createElement('h2');
     heading.id = 'mado-department-heading';
-    heading.textContent = '通知先の所属組織を確認してください';
+    heading.textContent = `確認が必要なメール通知設定（${count}件）`;
     dialog.setAttribute('aria-labelledby', heading.id);
+    const help = document.createElement('p');
+    help.id = 'mado-department-help';
+    help.textContent = '組織名を選ぶと設定が別タブで開きます。「組織」と「通知先ユーザ」を確認してください。';
+    dialog.setAttribute('aria-describedby', help.id);
     const list = document.createElement('ul');
-    for (const record of result.records) {
-        if (!Number.isSafeInteger(record.id) || record.id <= 0) continue;
+    for (const record of records) {
         const li = document.createElement('li');
         const link = document.createElement('a');
-        link.textContent = record.name;
+        link.textContent = record.name || '組織未設定';
+        const setting = document.createElement('small');
+        setting.textContent = '設定ID ' + record.id;
+        link.append(setting);
         const editUrl = new URL(location.href);
         editUrl.pathname = location.pathname.replace(/\/items\/.*$/i, '/items/' + record.id + '/edit');
         link.href = editUrl.pathname;
@@ -57,6 +84,6 @@ function displayNotificationDepartmentsOnGrid() {
     close.textContent = '閉じる';
     close.addEventListener('click', () => dialog.close());
     button.addEventListener('click', () => dialog.showModal());
-    dialog.append(heading, list, close);
+    dialog.append(heading, help, list, close);
     panel.append(button, dialog);
 }
