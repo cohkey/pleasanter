@@ -1,6 +1,7 @@
 /*
  * 変更履歴
  * 2026/12/23
+ * ・設定IDの表示を廃止し組織名リンクの配置を簡素化
  * ・確認状況に応じた一覧表示と組織ごとの設定リンクを整備
  * ・一覧の所属チェックと組織リンクの表示を調整
  */
@@ -10,7 +11,7 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px 20px;
+    gap: 8px 12px;
     margin: 6px 0 10px;
     padding: 7px 14px;
     border-left: 4px solid var(--mado-accent);
@@ -81,10 +82,7 @@
     border-bottom: 1px solid #ddd;
 }
 #mado-department-check a {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 4px 12px;
+    display: block;
     padding: 10px 6px;
     color: #155d91;
     text-decoration: underline;
@@ -92,10 +90,6 @@
 }
 #mado-department-check a:hover {
     background: #f1f6fa;
-}
-#mado-department-check small {
-    color: #555;
-    font-size: 12px;
 }
 #mado-department-check dialog button {
     display: block;

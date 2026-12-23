@@ -1,6 +1,7 @@
 /*
  * 変更履歴
  * 2026/12/23
+ * ・一覧の案内を簡潔にし、詳細には組織名のみを表示
  * ・所属の問題と確認未完了を区別し、組織別の設定への案内を追加
  * ・一覧の集計下に所属チェック結果とメール通知設定へのリンクを表示
  */
@@ -33,26 +34,24 @@ function displayNotificationDepartmentsOnGrid() {
     message.append(title);
     panel.append(message);
     if (!count) {
-        if (incomplete) {
-            title.textContent = 'メール通知先の所属チェックが完了しませんでした';
-            message.append('確認できていない設定があります。管理者に連絡してください。');
-        } else {
-            title.textContent = 'メール通知先の所属に問題はありません';
-        }
+        title.textContent = incomplete
+            ? '通知先ユーザの所属を確認できませんでした。'
+            : '通知先ユーザの所属に問題はありません。';
         return;
     }
 
-    title.textContent = `メール通知設定の確認が必要です（${count}件）`;
-    message.append('通知先ユーザの所属が設定と異なるか、所属を確認できません。');
+    title.textContent = result.hasMismatch
+        ? '通知先ユーザの所属がメール通知設定の「組織」と一致しません。メール通知設定を確認してください。'
+        : '通知先ユーザの所属を確認できません。メール通知設定を確認してください。';
     if (incomplete) {
         const note = document.createElement('p');
-        note.textContent = '未確認の設定もあります。表示件数は確認できた範囲です。';
+        note.textContent = '未確認の設定もあります。';
         message.append(note);
     }
 
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = '対象の組織を表示';
+    button.textContent = `詳細を確認（${count}件）`;
     button.setAttribute('aria-haspopup', 'dialog');
     const dialog = document.createElement('dialog');
     const heading = document.createElement('h2');
@@ -61,16 +60,13 @@ function displayNotificationDepartmentsOnGrid() {
     dialog.setAttribute('aria-labelledby', heading.id);
     const help = document.createElement('p');
     help.id = 'mado-department-help';
-    help.textContent = '組織名を選ぶと設定が別タブで開きます。「組織」と「通知先ユーザ」を確認してください。';
+    help.textContent = '組織名を選ぶと、メール通知設定が別タブで開きます。';
     dialog.setAttribute('aria-describedby', help.id);
     const list = document.createElement('ul');
     for (const record of records) {
         const li = document.createElement('li');
         const link = document.createElement('a');
         link.textContent = record.name || '組織未設定';
-        const setting = document.createElement('small');
-        setting.textContent = '設定ID ' + record.id;
-        link.append(setting);
         const editUrl = new URL(location.href);
         editUrl.pathname = location.pathname.replace(/\/items\/.*$/i, '/items/' + record.id + '/edit');
         link.href = editUrl.pathname;

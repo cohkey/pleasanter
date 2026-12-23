@@ -1,6 +1,7 @@
 /**
  * 変更履歴
  * 2026/12/23
+ * ・一覧に所属不一致と確認不能の区別を渡す
  * ・一覧用の所属判定を支社別に行い、組織名と設定IDだけを画面へ渡す
  * ・リアルタイム通知から送信前と一覧表示時の所属チェックを分離
  */
@@ -20,8 +21,10 @@ function validateRecipientDepartment(settingId, departmentId, userId, userCache)
             "通知先ユーザの所属を確認できません。メール通知設定を確認してください。", { contactRequired: false });
     }
     if (expected !== actual) {
-        throw new NotificationConfigurationError(`所属不一致 ${detail} 設定組織ID=${expected} 所属組織ID=${actual}`,
+        const error = new NotificationConfigurationError(`所属不一致 ${detail} 設定組織ID=${expected} 所属組織ID=${actual}`,
             "通知先ユーザの所属がメール通知設定の「組織」と一致しません。メール通知設定を確認してください。", { contactRequired: false });
+        error.departmentMismatch = true;
+        throw error;
     }
 }
 
@@ -97,6 +100,7 @@ function checkNotificationDepartmentsOnGrid(logger) {
                         } catch (error) {
                             if (!(error instanceof NotificationConfigurationError)) throw error;
                             invalid = true;
+                            if (error.departmentMismatch) result.hasMismatch = true;
                             const userName = userCache.get(userId)?.Name ?? "";
                             logNotificationResult(logger, "error", `一覧の所属チェック: ${error.message} 氏名=${userName}`);
                         }
