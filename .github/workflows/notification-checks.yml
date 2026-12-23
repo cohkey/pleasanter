@@ -5,6 +5,8 @@ on:
     paths:
       - 'sk/notification/**'
       - 'sk/expiration/**'
+      - 'sk/group-validation/**'
+      - 'sk/events/**'
       - 'site-id-map/site-id-map.js'
       - 'scripts-log/serverScriptLogger.js'
       - 'scripts-log/clientScript*.js'
@@ -14,6 +16,8 @@ on:
     paths:
       - 'sk/notification/**'
       - 'sk/expiration/**'
+      - 'sk/group-validation/**'
+      - 'sk/events/**'
       - 'site-id-map/site-id-map.js'
       - 'scripts-log/serverScriptLogger.js'
       - 'scripts-log/clientScript*.js'

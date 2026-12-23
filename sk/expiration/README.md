@@ -4,7 +4,7 @@
 
 ## 有効にする前に
 
-- `expiration-candidates.js` と `when-view-processing.js` をセットで差し替える。完了日設定の変更は不要。
+- `expiration-candidates.js` と [when-view-processing.js](../events/when-view-processing.js) をセットで差し替える。完了日設定の変更は不要。
 - `EXPIRATION_VALUE` と `EXPIRATION_UNIT` は検証用の **1日** が初期値。運用の保存期間を先に確定する。1年なら `1` と `'year'` を指定する。
 - `DELETE_ENABLED = false` のまま候補を確認し、削除する場合だけ `true` にする。文字列や数値では削除しない。対象は `context.SiteId` で取得する実行元テーブル。移植時は必ず `false` に戻してから配置する。確認用ビューIDとログサイトIDの設定は従来どおり。
 - 一覧のURLを開く、戻る、再読み込みなどで通常GETが発生するたびに処理する。選択行や画面上のフィルタを削除範囲には使わない。既定ビューが常に選択される環境では削除しない。
@@ -39,7 +39,7 @@
 },
 ```
 
-4. 「ビュー処理時」で `expiration-candidates.js`、`when-view-processing.js` の順に読み込む。前者は関数定義のみ。後者は候補ビューの表示と通常一覧GETの処理を振り分ける。既存のビュー処理がある場合は、候補用の条件で他の処理を止めない。ログ側は [serverScriptLogReceiver.js](../../scripts-log/serverScriptLogReceiver.js) を「サイト設定の読み込み時」に設定する。ログ作成権限と閲覧範囲を確認する。一覧の既定値は `deferToClient: true`、`enableConsoleLog: true`。通常の候補ログはコンソールに出力し、一覧CSの `on_grid_load` で `runClientEvent` に `includeServerLog: true` とログサイトIDを指定してまとめて保存する。既存の呼び出しがあれば追加不要。CSで取り込まない場合は `deferToClient: false` にしてSSで保存する。
+4. 「ビュー処理時」で `expiration-candidates.js`、[when-view-processing.js](../events/when-view-processing.js) の順に読み込む。前者は関数定義のみ。後者は候補ビューの表示と通常一覧GETの処理を振り分ける。既存のビュー処理がある場合は、候補用の条件で他の処理を止めない。ログ側は [serverScriptLogReceiver.js](../../scripts-log/serverScriptLogReceiver.js) を「サイト設定の読み込み時」に設定する。ログ作成権限と閲覧範囲を確認する。一覧の既定値は `deferToClient: true`、`enableConsoleLog: true`。通常の候補ログはコンソールに出力し、一覧CSの `on_grid_load` で `runClientEvent` に `includeServerLog: true` とログサイトIDを指定してまとめて保存する。既存の呼び出しがあれば追加不要。CSで取り込まない場合は `deferToClient: false` にしてSSで保存する。
 5. 経過期間は EXPIRATION_VALUE（正の整数）と EXPIRATION_UNIT（day、week、month、year）で指定。初期値は1日。月・年は応当日がなければ月末に満了する。例として1月31日完了の1か月後は2月末。
 
 ## runEvent移行後の確認（2026/12/21）

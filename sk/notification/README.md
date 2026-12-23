@@ -4,7 +4,7 @@
 
 ## 通知先ユーザの所属チェック
 
-更新後SSの `realtime-notification.js` を差し替える。既存の送信モード設定は環境に合わせて維持する。サイトキーの追加は不要。
+更新後SSでは `realtime-notification.js` と [group-validation.js](../group-validation/group-validation.js) を同じ実行条件で読み込み、既存の更新後イベントから送信する。旧版に含まれていた所属チェックの二重登録を避けるため、両ファイルを同時に反映する。既存の送信モード設定は環境に合わせて維持する。サイトキーの追加は不要。
 
 - TEST・本番ともに、宛先に選ばれたメール通知設定（notifyRecipients）の「組織」ClassEの保存値と、ClassZの各ユーザの現在のDeptIdを比較する。DescriptionBは宛先検索用。通知対象テーブル側のClassEは従来どおりグループ名。DescriptionZは使わない。
 - To・Cc・Bccのいずれかが不一致、組織未設定、所属取得不可ならその通知は全宛先で中止。後続の通知ルールも中断し、既に送った通知の再送はしない。保存済みの業務レコードは取り消さない。画面にエラーを表示し、ScriptLoggerに通知IDと診断を残す。
@@ -12,15 +12,13 @@
 
 ### 一覧の事前チェック（任意）
 
-メインテーブルの「ビュー処理時」にも共通サイトIDマップ、SSロガー、通知関数定義を読み込み、既存の `runEvent` のステップ配列に次を追加する。更新後の送信イベント自体は一覧に登録しない。
+「ビュー処理時」は共通サイトIDマップ、SSロガー、`SCRIPT_LOG_SITE_ID`、`expiration-candidates.js` に続けて以下の順に読み込む。
 
-```javascript
-{
-    name: 'checkNotificationDepartmentsOnGrid',
-    label: '通知先ユーザの所属チェック',
-    action: checkNotificationDepartmentsOnGrid
-}
-```
+1. `realtime-notification.js`（項目定義、ユーザID取得、エラー処理を共用）
+2. `group-validation.js`（所属チェック）
+3. [when-view-processing.js](../events/when-view-processing.js)（イベント呼び出し）
+
+同梱イベントは所属チェックの関数があれば期限処理の次に自動で呼ぶ。手動で追加済みのステップは重ねて登録しない。確認用ビューや削除有効時の保存済みビューなど、期限処理が対象外の画面では実行しない。一覧チェックが不要ならビュー処理時の1と2を省略する。更新後の送信イベント自体は一覧に登録しない。
 
 通常の一覧GETで閲覧可能なメール通知設定をID昇順で先頭100件、ユーザ照合は延べ100件まで。最初のエラーだけを表示し、上限到達時は警告する。サーバの取得上限や権限で確認範囲はさらに狭まる。全件の正常性は保証しない。通知送信やリマインダー更新は行わない。一覧の表示時間とメッセージ表示を検証環境で確認してから有効にする。
 

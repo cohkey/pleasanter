@@ -1,6 +1,7 @@
 /**
  * 変更履歴
  * 2026/12/23
+ * ・所属チェックを別のSSとして読み込む
  * ・sk配下への移動に合わせて参照先を変更
  * ・通知先の所属判定と一覧チェックを検証
  * 2026/12/07
@@ -38,7 +39,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 
-const source = fs.readFileSync(process.env.NOTIFICATION_SOURCE || path.join(__dirname, '../realtime-notification.js'), 'utf8');
+const validationSource = fs.readFileSync(path.join(__dirname, '../../group-validation/group-validation.js'), 'utf8');
+const source = fs.readFileSync(process.env.NOTIFICATION_SOURCE || path.join(__dirname, '../realtime-notification.js'), 'utf8') + '\n' + validationSource;
 const baseline = process.env.NOTIFICATION_BASELINE
     ? fs.readFileSync(process.env.NOTIFICATION_BASELINE, 'utf8')
     : null;
