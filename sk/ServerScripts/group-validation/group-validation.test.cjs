@@ -1,6 +1,7 @@
 /*
  * 変更履歴
  * 2026/12/23
+ * ・ユーザの所属取得不可と不一致を区別して検証
  * ・支社別の表示範囲と通知設定の取得上限を検証
  */
 const { test } = require('node:test');
@@ -30,6 +31,7 @@ function run(rows = settings, context = {}, code = 'ALL') {
         depts: { Get: id => departments[id] },
         users: { Get(id) {
             calls.push(id);
+            if (id === 999) return null;
             return { DeptId: 1, Name: 'test-user-' + id };
         } },
         items: { Get(site, query) {
@@ -47,7 +49,7 @@ function run(rows = settings, context = {}, code = 'ALL') {
 }
 test('一般は自支社のみ。個人名はログだけで設定単位に表示', () => {
     const { result, calls, logs } = run();
-    assert.deepEqual(result, { incomplete: false, records: [{ id: 81, name: '東_甲_設備' }] });
+    assert.deepEqual(result, { incomplete: false, hasMismatch: true, records: [{ id: 81, name: '東_甲_設備' }] });
     assert.deepEqual(calls, [11, 12]);
     assert.match(logs.join(), /test-user-11/);
     assert.doesNotMatch(logs.join(), /test-user-13/);
@@ -73,4 +75,8 @@ test('解析失敗は未完了。Ajaxと編集は対象外', () => {
     assert.equal(run([]).result.incomplete, true);
     assert.equal(run(settings, { Ajax: true }).result, undefined);
     assert.equal(run(settings, { Action: 'edit' }).result, undefined);
+});
+test('所属取得不可だけなら不一致扱いにせず設定リンクを残す', () => {
+    const { result } = run([{ ...settings[0], ClassZ: '[999]' }]);
+    assert.deepEqual(result, { incomplete: false, records: [{ id: 81, name: '東_甲_設備' }] });
 });

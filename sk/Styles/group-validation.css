@@ -1,43 +1,100 @@
 /*
  * 変更履歴
  * 2026/12/23
+ * ・設定IDの表示を廃止し組織名リンクの配置を簡素化
+ * ・確認状況に応じた一覧表示と組織ごとの設定リンクを整備
  * ・一覧の所属チェックと組織リンクの表示を調整
  */
 #mado-department-check {
+    --mado-accent: #316448;
     clear: both;
-    padding: 6px 10px;
-    margin-bottom: 6px;
-    border: 1px solid #ccc;
-    background: #fff;
-    color: #284c40;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin: 6px 0 10px;
+    padding: 7px 14px;
+    border-left: 4px solid var(--mado-accent);
+    background: #eff7f1;
+    color: #353535;
+    font-size: 14px;
+    line-height: 1.6;
+    text-align: left;
 }
 #mado-department-check[data-status="error"] {
-    color: #982c23;
-    background: #fff4f2;
+    --mado-accent: #982f26;
+    background: #fff2ef;
+    padding-block: 10px;
 }
 #mado-department-check[data-status="warning"] {
-    color: #795211;
-    background: #fff9e8;
+    --mado-accent: #815000;
+    background: #fff7df;
+}
+#mado-department-check strong {
+    display: block;
+    color: var(--mado-accent);
+}
+#mado-department-check p {
+    margin: 0;
 }
 #mado-department-check button {
-    margin-left: 10px;
-    padding: 3px 12px;
+    margin: 0;
+    padding: 6px 14px;
+    border: 1px solid var(--mado-accent);
+    border-radius: 4px;
+    background: var(--mado-accent);
+    color: white;
+    font: inherit;
     cursor: pointer;
 }
+#mado-department-check button:hover {
+    filter: brightness(0.88);
+}
 #mado-department-check dialog {
+    box-sizing: border-box;
     margin: auto;
-    padding: 20px;
-    max-height: 70vh;
-    max-width: 85vw;
+    padding: 22px;
+    width: min(510px, 92vw);
+    max-height: 80vh;
     overflow: auto;
-    border: 1px solid #ccc;
+    border: 0;
+    border-radius: 6px;
+    color: #353535;
+    line-height: 1.6;
+    text-align: left;
 }
 #mado-department-check dialog::backdrop {
-    background: rgba(0, 0, 0, 0.35);
+    background: rgba(22, 28, 34, 0.42);
+}
+#mado-department-check h2 {
+    margin: 0 0 8px;
+    font-size: 17px;
+}
+#mado-department-check ul {
+    margin: 16px 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid #ddd;
 }
 #mado-department-check li {
-    margin: 10px 0;
+    margin: 0;
+    padding: 0;
+    border-bottom: 1px solid #ddd;
 }
 #mado-department-check a {
+    display: block;
+    padding: 10px 6px;
+    color: #155d91;
     text-decoration: underline;
+    overflow-wrap: anywhere;
+}
+#mado-department-check a:hover {
+    background: #f1f6fa;
+}
+#mado-department-check dialog button {
+    display: block;
+    margin-left: auto;
+    background: #fff;
+    border-color: #aaa;
+    color: #333;
 }
