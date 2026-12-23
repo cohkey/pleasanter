@@ -4,6 +4,8 @@
 
 ## 設定
 
+[共通定数](../config/constants.js) で切り替える。
+
 ```js
 const NOTIFICATION_TEST_MODE = true;
 ```
@@ -40,7 +42,7 @@ ABCグループ宛の依頼メールの送信に失敗しました。
 
 ## 対象の表示名
 
-固定組織は通知対象テーブル（マップの `notifyTargets`）のClassBの静的選択肢から表示名を取得する。items.GetSiteで設定を読み、SiteSettings.ColumnsのClassB.ChoicesTextを参照する。宛先検索には保存値を使い、メッセージには表示名を使う。固定組織の許可コードは`1014797`・`1015247`・`1015246`・`TTA`。
+固定組織は通知対象テーブル（マップの `notifyTargets`）のClassBの静的選択肢から表示名を取得する。items.GetSiteで設定を読み、SiteSettings.ColumnsのClassB.ChoicesTextを参照する。宛先検索には保存値を使い、メッセージには表示名を使う。固定組織の許可コードは `FIXED_ORGANIZATION_CODES` に設定する。
 
 店所連動組織・GMは「店所に紐づく」を付ける。客サ・グリサは次の指定名称に整える。この対応は表示専用で、宛先検索の値や対応表は変更しない。その他の店所連動組織はClassBの表示名に同じ接頭語を付ける。
 

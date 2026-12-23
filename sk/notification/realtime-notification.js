@@ -1,6 +1,7 @@
 /**
  * 変更履歴
  * 2026/12/23
+ * ・通知設定と固定組織の許可コードをconfig/constants.jsへ移動
  * ・所属チェックをgroup-validation.jsに移動
  * ・通知先ユーザの所属を宛先生成時と任意の一覧チェックで照合
  * 2026/12/07
@@ -63,12 +64,6 @@ const NOTIFICATION_GM_CATEGORIES = {
     "グリサGM": "グリサ",
     "客サGM": "客サ"
 };
-// 固定組織として指定できる組織コード（保存値）。
-const FIXED_ORGANIZATION_CODES = ["1014797", "1015247", "1015246", "TTA"];
-
-// trueは受付表示のみ、falseはメールを送信する。
-const NOTIFICATION_TEST_MODE = true;
-
 function getNotificationTestMode() {
     if (typeof NOTIFICATION_TEST_MODE !== "boolean") {
         throw new NotificationConfigurationError("通知送信モードが不正です。NOTIFICATION_TEST_MODE に true または false を設定してください", "通知の送信モードが正しく設定されていません。");
@@ -76,8 +71,6 @@ function getNotificationTestMode() {
     return NOTIFICATION_TEST_MODE;
 }
 
-// trueにすると、不成立ルールも含む条件一覧・評価JSONを出力する。
-const NOTIFICATION_DEBUG = false;
 let notificationConditionLogBuffer = null;
 
 const NOTIFICATION_ERROR_MESSAGE = "通知処理でエラーが発生しました。システム担当者に連絡してください。";

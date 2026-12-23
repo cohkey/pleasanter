@@ -4,7 +4,7 @@
 
 ## 通知先ユーザの所属チェック
 
-更新後SSでは `realtime-notification.js` と [group-validation.js](../group-validation/group-validation.js) を同じ実行条件で読み込み、既存の更新後イベントから送信する。旧版に含まれていた所属チェックの二重登録を避けるため、両ファイルを同時に反映する。既存の送信モード設定は環境に合わせて維持する。サイトキーの追加は不要。
+[共通定数](../config/constants.js) を先に読み込む。更新後SSでは `realtime-notification.js` と [group-validation.js](../group-validation/group-validation.js) を同じ実行条件で読み込み、既存の更新後イベントから送信する。旧版に含まれていた所属チェックの二重登録を避けるため、両ファイルを同時に反映する。既存の送信モード設定は環境に合わせて維持する。サイトキーの追加は不要。
 
 - TEST・本番ともに、宛先に選ばれたメール通知設定（notifyRecipients）の「組織」ClassEの保存値と、ClassZの各ユーザの現在のDeptIdを比較する。DescriptionBは宛先検索用。通知対象テーブル側のClassEは従来どおりグループ名。DescriptionZは使わない。
 - To・Cc・Bccのいずれかが不一致、組織未設定、所属取得不可ならその通知は全宛先で中止。後続の通知ルールも中断し、既に送った通知の再送はしない。保存済みの業務レコードは取り消さない。画面にエラーを表示し、ScriptLoggerに通知IDと診断を残す。
@@ -12,15 +12,7 @@
 
 ### 一覧の事前チェック（任意）
 
-「ビュー処理時」は共通サイトIDマップ、SSロガー、`SCRIPT_LOG_SITE_ID`、`expiration-candidates.js` に続けて以下の順に読み込む。
-
-1. `realtime-notification.js`（項目定義、ユーザID取得、エラー処理を共用）
-2. `group-validation.js`（所属チェック）
-3. [when-view-processing.js](../events/when-view-processing.js)（イベント呼び出し）
-
-同梱イベントは所属チェックの関数があれば期限処理の次に自動で呼ぶ。手動で追加済みのステップは重ねて登録しない。確認用ビューや削除有効時の保存済みビューなど、期限処理が対象外の画面では実行しない。一覧チェックが不要ならビュー処理時の1と2を省略する。更新後の送信イベント自体は一覧に登録しない。
-
-通常の一覧GETで閲覧可能なメール通知設定をID昇順で先頭100件、ユーザ照合は延べ100件まで。最初のエラーだけを表示し、上限到達時は警告する。サーバの取得上限や権限で確認範囲はさらに狭まる。全件の正常性は保証しない。通知送信やリマインダー更新は行わない。一覧の表示時間とメッセージ表示を検証環境で確認してから有効にする。
+[一覧の設定手順](../README.md#一覧の所属チェック) を参照。画面表示の前に確認し、通知やリマインダー更新は行わない。
 
 ## 設計・運用・検証資料
 
@@ -55,7 +47,7 @@
 
 ## 通知対象の3区分
 
-通知対象のClassDに`ORGANIZATION`・`GM`・`FIXED_ORGANIZATION`を設定し、ClassBを共用します。**既存の対象行にもClassD=ORGANIZATIONの補完が必要です。** 固定組織は任意のClassE「グループ名」で業務グループを絞り込めます。固定組織の許可コードは文字列の`1014797`・`1015247`・`1015246`・`TTA`です。
+通知対象のClassDに`ORGANIZATION`・`GM`・`FIXED_ORGANIZATION`を設定し、ClassBを共用します。**既存の対象行にもClassD=ORGANIZATIONの補完が必要です。** 固定組織は任意のClassE「グループ名」で業務グループを絞り込めます。固定組織の許可コードは共通定数の `FIXED_ORGANIZATION_CODES` に設定します。
 
 GM対応表はサイト727689、店所ClassA・区分ClassC（グリサ／客サ）・GroupId NumA・GMコードDescriptionA・名前ClassDです。GMはメール通知設定を経由せずGroup宛先へ、固定組織は組織コードからメール通知設定へ解決します。[設定・取得フロー・移行手順](TARGET-TYPES.md)と[1.4.23.3検証結果](TARGET-TYPES-VALIDATION.md)を参照してください。
 

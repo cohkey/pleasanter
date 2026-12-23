@@ -1,6 +1,7 @@
 /**
  * 変更履歴
  * 2026/12/23
+ * ・テスト用の許可コードを注入し一覧チェックを専用テストに分離
  * ・所属チェックを別のSSとして読み込む
  * ・sk配下への移動に合わせて参照先を変更
  * ・通知先の所属判定と一覧チェックを検証
@@ -40,7 +41,9 @@ const vm = require('node:vm');
 const { test } = require('node:test');
 
 const validationSource = fs.readFileSync(path.join(__dirname, '../../group-validation/group-validation.js'), 'utf8');
-const source = fs.readFileSync(process.env.NOTIFICATION_SOURCE || path.join(__dirname, '../realtime-notification.js'), 'utf8') + '\n' + validationSource;
+const config = fs.readFileSync(path.join(__dirname, '../../config/constants.js'), 'utf8')
+    .replace('FIXED_ORGANIZATION_CODES = []', 'FIXED_ORGANIZATION_CODES = ["9000001","9000002","9000003","XYZ"]');
+const source = config + '\n' + fs.readFileSync(process.env.NOTIFICATION_SOURCE || path.join(__dirname, '../realtime-notification.js'), 'utf8') + '\n' + validationSource;
 const baseline = process.env.NOTIFICATION_BASELINE
     ? fs.readFileSync(process.env.NOTIFICATION_BASELINE, 'utf8')
     : null;
@@ -1276,7 +1279,7 @@ for (const [type, group, name] of [
     });
 }
 
-for (const code of ['1014797', '1015247', '1015246', 'TTA']) {
+for (const code of ['9000001', '9000002', '9000003', 'XYZ']) {
     test(`指定の固定組織コードを標準設定で許可し、表示名を使う: ${code}`, () => {
         const input = fixture();
         input.targets[0].ClassD = 'FIXED_ORGANIZATION';
@@ -1612,15 +1615,15 @@ for (const [name, configure, level, expected] of [
 
 function fixedGroupFixture() {
     const input = fixture();
-    input.targets[0] = { ClassA: '10', ClassB: '1014797', ClassC: 'To', ClassD: 'FIXED_ORGANIZATION', ClassE: 'equipment' };
+    input.targets[0] = { ClassA: '10', ClassB: '9000001', ClassC: 'To', ClassD: 'FIXED_ORGANIZATION', ClassE: 'equipment' };
     for (let id = 2; id <= 7; id++) input.users[id] = { DeptId: 42 };
     input.mailColumns = [{ ColumnName: 'ClassJ', LabelText: 'グループ名' }];
     input.mail = [
-        { DescriptionB: '1014797', ClassJ: 'equipment', ClassE: '42', ClassZ: '["1","2"]', DescriptionA: 'a@example.invalid' },
-        { DescriptionB: '1014797', ClassJ: 'construction', ClassE: '42', ClassZ: '["3","4"]' },
-        { DescriptionB: '1014797', ClassJ: 'equipment-old', ClassE: '42', ClassZ: '["5"]' },
-        { DescriptionB: '1015247', ClassJ: 'equipment', ClassE: '42', ClassZ: '["6"]' },
-        { DescriptionB: '1014797', ClassE: '42', ClassZ: '["7"]' }
+        { DescriptionB: '9000001', ClassJ: 'equipment', ClassE: '42', ClassZ: '["1","2"]', DescriptionA: 'a@example.invalid' },
+        { DescriptionB: '9000001', ClassJ: 'construction', ClassE: '42', ClassZ: '["3","4"]' },
+        { DescriptionB: '9000001', ClassJ: 'equipment-old', ClassE: '42', ClassZ: '["5"]' },
+        { DescriptionB: '9000002', ClassJ: 'equipment', ClassE: '42', ClassZ: '["6"]' },
+        { DescriptionB: '9000001', ClassE: '42', ClassZ: '["7"]' }
     ];
     return input;
 }
@@ -1632,7 +1635,7 @@ test('固定組織のグループを保存値で完全一致し、検索結果�
     assert.equal(result.error, undefined);
     const lookup = result.events.find(([type, id]) => type === 'get' && id === 809267);
     assert.deepEqual(JSON.parse(lookup[2]).View, {
-        ColumnFilterHash: { DescriptionB: '1014797', ClassJ: '["equipment"]' },
+        ColumnFilterHash: { DescriptionB: '9000001', ClassJ: '["equipment"]' },
         ColumnFilterSearchTypes: { DescriptionB: 'ExactMatch', ClassJ: 'ExactMatchMultiple' }
     });
     assert.ok(logs(result).includes('To: [User1],[User2],a@example.invalid'));
@@ -1648,7 +1651,7 @@ test('固定組織でグループが空欄・未設定なら従来どおり組�
         const result = execute(source, input);
         assert.equal(result.error, undefined);
         const lookup = result.events.find(([type, id]) => type === 'get' && id === 809267);
-        assert.deepEqual(JSON.parse(lookup[2]).View.ColumnFilterHash, { DescriptionB: '1014797' });
+        assert.deepEqual(JSON.parse(lookup[2]).View.ColumnFilterHash, { DescriptionB: '9000001' });
         assert.ok(!result.events.some(([type, id]) => type === 'getSite' && id === 809267));
         assert.ok(logs(result).includes('To: [User1],[User2],a@example.invalid,[User3],[User4],[User5],[User7]'));
     }
@@ -1660,7 +1663,7 @@ test('固定組織のグループに一致しなければ、Ccの場合でも他
     input.ignoreMailFilter = true;
     input.targets[0].ClassC = 'Cc';
     input.targets[0].ClassE = '設備グループ'; // 保存値 equipment とは異なる表示名
-    input.targets.unshift({ ClassA: '10', ClassB: '1014797', ClassC: 'To', ClassD: 'FIXED_ORGANIZATION' });
+    input.targets.unshift({ ClassA: '10', ClassB: '9000001', ClassC: 'To', ClassD: 'FIXED_ORGANIZATION' });
     const result = execute(source, input);
     assert.match(result.error, /固定組織.*グループ.*見つかりません/);
     assert.ok(!result.events.some(([type]) => type === 'newNotification' || type === 'send'));
@@ -1864,33 +1867,4 @@ test('直接アドレスだけなら組織未設定でもユーザ照合せず�
     const result = execute(source, input);
     assert.equal(result.events.filter(([type]) => type === 'send').length, 1);
     assert.ok(!result.events.some(([type]) => type === 'user'));
-});
-
-test('任意の一覧チェックは通常GETのみ。送信や更新なしで最初の不一致を表示し上限を守る', () => {
-    const messages = [];
-    let calls = 0;
-    const row = fixture().mail[0];
-    const sandbox = {
-        context: { Controller:'items', Action:'index', HttpMethod:'GET', SiteId:310910, Id:310910,
-            AddMessage: (...args) => messages.push(args) },
-        items: { Get: () => [row] },
-        users: { Get() { calls++; return {DeptId:42}; } }
-    };
-    createNotificationContext(sandbox);
-    vm.runInContext(source, sandbox);
-    sandbox.context.Ajax = true;
-    sandbox.checkNotificationDepartmentsOnGrid();
-    assert.equal(calls, 0);
-    sandbox.context.Ajax = false;
-    sandbox.checkNotificationDepartmentsOnGrid();
-    assert.equal(calls, 1);
-    assert.equal(messages.length, 0);
-    row.ClassE = '43';
-    sandbox.checkNotificationDepartmentsOnGrid();
-    assert.match(messages[0][0], /所属がメール通知設定/);
-    row.ClassE = '42';
-    row.ClassZ = JSON.stringify(Array(101).fill('1'));
-    sandbox.checkNotificationDepartmentsOnGrid();
-    assert.equal(calls, 102);
-    assert.equal(messages[1][1], 'alert-warning');
 });

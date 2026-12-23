@@ -1,5 +1,7 @@
 /*
  * 変更履歴
+ * 2026/12/23
+ * ・削除フラグ、確認用ビュー、保存期間をconfig/constants.jsへ移動
  * 2026/12/22
  * ・実行元テーブルの削除を真偽値で切り替える
  * ・候補ビューと、権限と期限を再確認してからの論理削除を追加
@@ -8,12 +10,7 @@
  * 2026/12/18
  * ・一覧初回表示時に期限を迎えた完了レコードをログに記録
  */
-const DELETE_ENABLED = false; // trueで実行元テーブルの論理削除を有効化
-const EXPIRATION_PREVIEW_VIEW_ID = 0; // 確認用ビューのID。0は未使用
-
 function getExpirationCandidates(logger, previewOnly = false) {
-    const EXPIRATION_VALUE = 1;
-    const EXPIRATION_UNIT = 'day'; // day, week, month, year
     const status = 'ClassB';
     const completedOn = 'DateV';
     const completed = '090';

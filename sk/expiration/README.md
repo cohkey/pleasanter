@@ -4,6 +4,7 @@
 
 ## 有効にする前に
 
+- [共通定数](../config/constants.js) を先に読み込む。
 - `expiration-candidates.js` と [when-view-processing.js](../events/when-view-processing.js) をセットで差し替える。完了日設定の変更は不要。
 - `EXPIRATION_VALUE` と `EXPIRATION_UNIT` は検証用の **1日** が初期値。運用の保存期間を先に確定する。1年なら `1` と `'year'` を指定する。
 - `DELETE_ENABLED = false` のまま候補を確認し、削除する場合だけ `true` にする。文字列や数値では削除しない。対象は `context.SiteId` で取得する実行元テーブル。移植時は必ず `false` に戻してから配置する。確認用ビューIDとログサイトIDの設定は従来どおり。
