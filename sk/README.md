@@ -1,17 +1,28 @@
 # SK
 
+Pleasanterの登録先ごとに [スクリプト（CS）](Scripts/)、[サーバスクリプト（SS）](ServerScripts/)、[スタイル（CSS）](Styles/) に分ける。SSの中は機能別に整理し、テスト用の .cjs と資料は登録しない。
+
+一覧の組織チェックではSSが結果を渡し、CSが一覧に結果と詳細ダイアログを生成する。CSSは表示を整える。HTMLの別途登録は不要。
+
+| 登録先 | ファイル | 出力先 |
+| --- | --- | --- |
+| スクリプト | [group-validation-display.js](Scripts/group-validation-display.js) | 一覧 |
+| スタイル | [group-validation.css](Styles/group-validation.css) | 一覧 |
+
 | 機能 | サーバスクリプト | 実行条件 |
 | --- | --- | --- |
-| [リアルタイム通知](notification/README.md) | [realtime-notification.js](notification/realtime-notification.js) | 更新後 |
-| [通知先の所属チェック](notification/README.md) | [group-validation.js](group-validation/group-validation.js) | 更新後は必須。一覧は画面表示の前 |
-| [完了日の設定](expiration/README.md) | [completion-date.js](expiration/completion-date.js) | 作成前・更新前 |
-| [期限切れレコードの抽出・削除](expiration/README.md) | [expiration-candidates.js](expiration/expiration-candidates.js)、[when-view-processing.js](events/when-view-processing.js) | ビュー処理時 |
+| 共通定数 | [constants.js](ServerScripts/config/constants.js) | ビュー処理時・画面表示の前・作成前・更新前・更新後など、参照する全イベント |
+| 画面表示前イベント | [before-display.js](ServerScripts/events/before-display.js) | 画面表示の前 |
+| [リアルタイム通知](ServerScripts/notification/README.md) | [realtime-notification.js](ServerScripts/notification/realtime-notification.js) | 画面表示の前・更新後（送信は更新後のみ） |
+| [通知先の所属チェック](ServerScripts/notification/README.md) | [group-validation.js](ServerScripts/group-validation/group-validation.js) | 更新後は必須。一覧は画面表示の前 |
+| [完了日の設定](ServerScripts/expiration/README.md) | [completion-date.js](ServerScripts/expiration/completion-date.js) | 作成前・更新前 |
+| [期限切れレコードの抽出・削除](ServerScripts/expiration/README.md) | [expiration-candidates.js](ServerScripts/expiration/expiration-candidates.js)、[when-view-processing.js](ServerScripts/events/when-view-processing.js) | ビュー処理時 |
 
 共通の [ScriptLogger](../scripts-log/) と [サイトIDマップ](../site-id-map/) はリポジトリ直下に置く。各機能の設定手順は上のリンクから確認できる。
 
 ## 環境設定
 
-[constants.js](config/constants.js) を共通SSとして各機能より先に読み込む。実値はPleasanter側だけで設定する。旧SSの同名定数は削除し、CS側のログ定数は残す。
+[constants.js](ServerScripts/config/constants.js) を共通SSとして各機能より先に読み込む。実値はPleasanter側だけで設定する。旧SSの同名定数は削除し、CS側のログ定数は残す。
 
 | 設定 | 入れる値 |
 | --- | --- |
@@ -25,8 +36,8 @@
 
 ## 一覧の所属チェック
 
-1. SS「画面表示の前」で共通定数、サイトIDマップ、SSロガー、既存の `checkGMUser` と `storeTenshoDeptIds` の定義、通知本体、所属チェックを先に読み込む。既存の `event/before-display` を [before-display.js](events/before-display.js) で差し替える。既存の2処理の後に一覧だけ所属チェックを呼び出す。二重登録や手動追記は不要。通知送信イベントは更新後だけに残す。
-2. 一覧のスクリプトに [表示用CS](group-validation/group-validation-display.js) を登録し、既存の `$p.events.on_grid_load` の先頭に `displayNotificationDepartmentsOnGrid();` を追加する。スタイルの一覧に [CSS](group-validation/group-validation.css) を登録する。
+1. SS「画面表示の前」で共通定数、サイトIDマップ、SSロガー、既存の `checkGMUser` と `storeTenshoDeptIds` の定義、通知本体、所属チェックを先に読み込む。既存の `event/before-display` を [before-display.js](ServerScripts/events/before-display.js) で差し替える。既存の2処理の後に一覧だけ所属チェックを呼び出す。二重登録や手動追記は不要。通知送信イベントは更新後だけに残す。
+2. 一覧のスクリプトに [表示用CS](Scripts/group-validation-display.js) を登録し、既存の `$p.events.on_grid_load` の先頭に `displayNotificationDepartmentsOnGrid();` を追加する。スタイルの一覧に [CSS](Styles/group-validation.css) を登録する。
 3. ビュー処理時のイベントを同梱版に更新し、旧一覧チェックを外す。更新後も共通定数、通知本体、所属チェックをセットで反映する。
 
 通常の一覧GETで、閲覧できるメール通知設定の先頭100件をID順で取得する。101件目があれば確認未完了。ユーザ数にはこの上限を適用しない。直接アドレスは除外する。一般はログイン組織と設定のClassEの組織名を「_」で分割し、先頭2要素が一致する支社を確認する。NSCは支社で絞らない。支社不明時は一般に対象名を開示しない。
@@ -38,5 +49,5 @@
 リポジトリ直下で実行する。
 
 ```sh
-node --test sk/group-validation/group-validation.test.cjs sk/notification/test/realtime-notification.test.cjs sk/expiration/expiration.test.cjs
+node --test sk/ServerScripts/group-validation/group-validation.test.cjs sk/ServerScripts/notification/test/realtime-notification.test.cjs sk/ServerScripts/expiration/expiration.test.cjs
 ```

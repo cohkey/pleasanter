@@ -1,6 +1,7 @@
 /**
  * 変更履歴
  * 2026/12/23
+ * ・SS配下への移動に合わせて共通スクリプトの参照先を更新
  * ・テスト用の許可コードを注入し一覧チェックを専用テストに分離
  * ・所属チェックを別のSSとして読み込む
  * ・sk配下への移動に合わせて参照先を変更
@@ -48,7 +49,7 @@ const baseline = process.env.NOTIFICATION_BASELINE
     ? fs.readFileSync(process.env.NOTIFICATION_BASELINE, 'utf8')
     : null;
 
-const siteIdMapSource = fs.readFileSync(path.join(__dirname, '../../../site-id-map/site-id-map.js'), 'utf8');
+const siteIdMapSource = fs.readFileSync(path.join(__dirname, '../../../../site-id-map/site-id-map.js'), 'utf8');
 const devSiteIds = {
     notifyConditions: 843614, notifyTargets: 843620, tenshoDeptMaps: 846822,
     tenshoGmMaps: 727689, notifyRecipients: 809267, main: 310910
@@ -78,7 +79,7 @@ function fixture() {
     };
 }
 
-const serverLoggerSource = fs.readFileSync(path.join(__dirname, '../../../scripts-log/serverScriptLogger.js'), 'utf8');
+const serverLoggerSource = fs.readFileSync(path.join(__dirname, '../../../../scripts-log/serverScriptLogger.js'), 'utf8');
 
 function execute(code, input) {
     const events = [];

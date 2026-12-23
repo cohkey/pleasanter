@@ -18,8 +18,8 @@
 51テストが成功しました。既存の28シナリオは写真転記版との処理・ログ・API呼び出し順・例外比較でも一致（既存のCc表記修正を除く）。FROM_TOは指定4ケース、先頭ゼロ、比較値の空白、変更なし、不正な比較値、AND/OR、トリガーから通知生成までを確認しています。
 
 ```sh
-node --check sk/notification/realtime-notification.js
-node --test sk/notification/test/realtime-notification.test.cjs
+node --check sk/ServerScripts/notification/realtime-notification.js
+node --test sk/ServerScripts/notification/test/realtime-notification.test.cjs
 ```
 
 ## Pleasanter 1.4.23.3 / PostgreSQL 16

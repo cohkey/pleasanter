@@ -28,10 +28,10 @@
 作業フォルダのルートから実行する。追加のnpmパッケージは不要。
 
 ```sh
-node --check sk/notification/realtime-notification.js
-node --test sk/notification/test/realtime-notification.test.cjs
-node sk/notification/test/check-rule-scope-regression.cjs
-node sk/notification/test/check-target-scope-regression.cjs
+node --check sk/ServerScripts/notification/realtime-notification.js
+node --test sk/ServerScripts/notification/test/realtime-notification.test.cjs
+node sk/ServerScripts/notification/test/check-rule-scope-regression.cjs
+node sk/ServerScripts/notification/test/check-target-scope-regression.cjs
 ```
 
 通常テストは308件。後半の2コマンドは通常の成功件数に足すテストではなく、検証用コピーの防御を壊したときに想定した失敗が発生するかを確認する。
