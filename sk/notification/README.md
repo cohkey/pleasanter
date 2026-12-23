@@ -1,10 +1,10 @@
 # レコード更新時のメール通知
 
-`sk-realtime-notification.js` は、提供された16枚の写真から転記したコードを基準に、`sendRealtimeNotification` の処理を関数へ分割したPleasanterのサーバスクリプトです。Ccログの表記を `CC` から `Cc` に統一しています。
+`realtime-notification.js` は、提供された16枚の写真から転記したコードを基準に、`sendRealtimeNotification` の処理を関数へ分割したPleasanterのサーバスクリプトです。Ccログの表記を `CC` から `Cc` に統一しています。
 
 ## 通知先ユーザの所属チェック
 
-更新後SSの `sk-realtime-notification.js` を差し替える。既存の送信モード設定は環境に合わせて維持する。サイトキーの追加は不要。
+更新後SSの `realtime-notification.js` を差し替える。既存の送信モード設定は環境に合わせて維持する。サイトキーの追加は不要。
 
 - TEST・本番ともに、宛先に選ばれたメール通知設定（notifyRecipients）の「組織」ClassEの保存値と、ClassZの各ユーザの現在のDeptIdを比較する。DescriptionBは宛先検索用。通知対象テーブル側のClassEは従来どおりグループ名。DescriptionZは使わない。
 - To・Cc・Bccのいずれかが不一致、組織未設定、所属取得不可ならその通知は全宛先で中止。後続の通知ルールも中断し、既に送った通知の再送はしない。保存済みの業務レコードは取り消さない。画面にエラーを表示し、ScriptLoggerに通知IDと診断を残す。
@@ -69,7 +69,7 @@ GM対応表はサイト727689、店所ClassA・区分ClassC（グリサ／客サ
 
 ## マスターと原本から保持した仕様
 
-更新後のサーバースクリプトから既存の共通 `getSiteIdMap(context)` を呼びます。共通スクリプトを同じ実行スコープに読み込んでください。Pleasanter 1.4.23.3では、取得結果を配列化する修正を含む[共通スクリプト](../site-id-map/site-id-map.js)を使用してください。マップ表自体のサイトIDは共通スクリプト側の設定を使います。
+更新後のサーバースクリプトから既存の共通 `getSiteIdMap(context)` を呼びます。共通スクリプトを同じ実行スコープに読み込んでください。Pleasanter 1.4.23.3では、取得結果を配列化する修正を含む[共通スクリプト](../../site-id-map/site-id-map.js)を使用してください。マップ表自体のサイトIDは共通スクリプト側の設定を使います。
 
 | サイトキー（ClassA） | 対象テーブル | 開発サイトID（NumA） |
 | --- | --- | ---: |
@@ -110,9 +110,9 @@ GM対応表はサイト727689、店所ClassA・区分ClassC（グリサ／客サ
 ## 検証
 
 ```sh
-node --check notification/sk-realtime-notification.js
-node --test notification/test/realtime-notification.test.cjs
-node notification/test/check-rule-scope-regression.cjs
+node --check sk/notification/realtime-notification.js
+node --test sk/notification/test/realtime-notification.test.cjs
+node sk/notification/test/check-rule-scope-regression.cjs
 ```
 
 308件のテストで、正常系、条件分岐、宛先生成、Cc、重複排除、異常系、送信APIの成功・失敗（モック）を確認します。通知IDが異なる条件の混在、誤成立・誤不成立、別ルールの設定エラー混入も回帰テストで確認します。条件検索の形式を変更しているため、写真原本とのAPI呼び出しの完全一致は現行版の検証基準に含めません。

@@ -1,4 +1,7 @@
 /**
+ * 変更履歴
+ * 2026/12/23
+ * ・sk配下への移動に合わせて参照先を変更
  * 2026/11/09
  * ・GM検索の店所・区分の完全一致を壊したコピーで回帰検出力を確認
  */
@@ -7,7 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const source = fs.readFileSync(path.join(__dirname, '../sk-realtime-notification.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../realtime-notification.js'), 'utf8');
 const start = source.indexOf('function getGmGroupAddresses(');
 const end = source.indexOf('\nconst MAIL_SETTING_FIELDS', start);
 assert.ok(start >= 0 && end > start);

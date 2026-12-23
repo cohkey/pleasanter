@@ -1,5 +1,7 @@
 /**
  * 変更履歴
+ * 2026/12/23
+ * ・sk配下への移動に合わせて参照先を変更
  * 2026/11/05
  * ・通知ID分離の防御処理を外した場合に、回帰テストが失敗することを確認
  */
@@ -10,7 +12,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const sourcePath = path.join(__dirname, '../sk-realtime-notification.js');
+const sourcePath = path.join(__dirname, '../realtime-notification.js');
 const testsPath = path.join(__dirname, 'realtime-notification.test.cjs');
 const source = fs.readFileSync(sourcePath, 'utf8');
 const start = source.indexOf('function getNotificationConditions(ruleId) {');

@@ -1,6 +1,7 @@
 /**
  * 変更履歴
  * 2026/12/23
+ * ・sk配下への移動に合わせて参照先を変更
  * ・通知先の所属判定と一覧チェックを検証
  * 2026/12/07
  * ・NOT_INの空欄指定と既存の比較値検証を確認
@@ -37,12 +38,12 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 
-const source = fs.readFileSync(process.env.NOTIFICATION_SOURCE || path.join(__dirname, '../sk-realtime-notification.js'), 'utf8');
+const source = fs.readFileSync(process.env.NOTIFICATION_SOURCE || path.join(__dirname, '../realtime-notification.js'), 'utf8');
 const baseline = process.env.NOTIFICATION_BASELINE
     ? fs.readFileSync(process.env.NOTIFICATION_BASELINE, 'utf8')
     : null;
 
-const siteIdMapSource = fs.readFileSync(path.join(__dirname, '../../site-id-map/site-id-map.js'), 'utf8');
+const siteIdMapSource = fs.readFileSync(path.join(__dirname, '../../../site-id-map/site-id-map.js'), 'utf8');
 const devSiteIds = {
     notifyConditions: 843614, notifyTargets: 843620, tenshoDeptMaps: 846822,
     tenshoGmMaps: 727689, notifyRecipients: 809267, main: 310910
@@ -72,7 +73,7 @@ function fixture() {
     };
 }
 
-const serverLoggerSource = fs.readFileSync(path.join(__dirname, '../../scripts-log/serverScriptLogger.js'), 'utf8');
+const serverLoggerSource = fs.readFileSync(path.join(__dirname, '../../../scripts-log/serverScriptLogger.js'), 'utf8');
 
 function execute(code, input) {
     const events = [];
