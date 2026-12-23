@@ -6,7 +6,7 @@
 
 ## 更新後イベントへの組み込み
 
-既存の [SSロガー](../scripts-log/serverScriptLogger.js) を更新後スクリプトと同じスコープに読み込む。既存の `runEvent(context, "after-update", steps, options)` の通知ステップを次の形にする。中継関数を使う場合は `logger => sendRealtimeNotification(logger)` として引数を渡す。
+既存の [SSロガー](../../scripts-log/serverScriptLogger.js) を更新後スクリプトと同じスコープに読み込む。既存の `runEvent(context, "after-update", steps, options)` の通知ステップを次の形にする。中継関数を使う場合は `logger => sendRealtimeNotification(logger)` として引数を渡す。
 
 ```js
 {

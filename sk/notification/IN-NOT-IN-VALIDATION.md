@@ -31,9 +31,9 @@
 親IDの防御除去・検索値退行を検出する既存のチェックも成功。
 
 ```sh
-node --check notification/sk-realtime-notification.js
-node --test notification/test/realtime-notification.test.cjs
-node notification/test/check-rule-scope-regression.cjs
+node --check sk/notification/realtime-notification.js
+node --test sk/notification/test/realtime-notification.test.cjs
+node sk/notification/test/check-rule-scope-regression.cjs
 ```
 
 ## Pleasanter 1.4.23.3 / PostgreSQL 16

@@ -1,5 +1,7 @@
 /*
  * 変更履歴
+ * 2026/12/23
+ * ・一覧イベントの移動と任意の所属チェックの呼び出し順を検証
  * 2026/12/22
  * ・一覧のログ引き渡しとコンソール出力の既定値を検証
  * ・削除フラグの型と実行元サイトの切り替えを検証
@@ -48,7 +50,7 @@ for (const [today, value, unit, expected] of [
 
 const read = name => require('node:fs').readFileSync(__dirname + '/' + name, 'utf8');
 const stamp = read('completion-date.js');
-const runner = read('when-view-processing.js');
+const runner = read('../events/when-view-processing.js');
 
 test('読み込みだけでは処理せず、完了日を作成・維持・解除できる', () => {
     const ss = { model: { ClassB: '090' }, context: { Condition: 'BeforeCreate' } };
@@ -173,5 +175,20 @@ test('処理途中の権限喪失・拒否・例外で中断し成功分だけ�
         assert.equal(result.errors.length, 1);
         assert.equal(result.messages[0][1], 'alert-error');
         assert.match(result.messages[0][0], /1件削除しました。.*中断/);
+    }
+});
+
+test('一覧イベントは所属チェックを読み込んだ場合だけ期限処理の後に一度呼ぶ', () => {
+    for (const enabled of [false, true]) {
+        const calls = [];
+        const ss = {
+            context: { Controller: 'items', Action: 'index', HttpMethod: 'GET', SiteId: 1, Id: 1 },
+            SCRIPT_LOG_SITE_ID: 2, EXPIRATION_PREVIEW_VIEW_ID: 0, DELETE_ENABLED: false,
+            getExpirationCandidates() { calls.push('expiration'); },
+            runEvent(ctx, event, steps) { for (const step of steps) step.action(); }
+        };
+        if (enabled) ss.checkNotificationDepartmentsOnGrid = () => calls.push('validation');
+        vm.runInNewContext(runner, ss);
+        assert.deepEqual(calls, enabled ? ['expiration', 'validation'] : ['expiration']);
     }
 });

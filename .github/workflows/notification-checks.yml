@@ -3,7 +3,10 @@ name: Notification checks
 on:
   pull_request:
     paths:
-      - 'notification/**'
+      - 'sk/notification/**'
+      - 'sk/expiration/**'
+      - 'sk/group-validation/**'
+      - 'sk/events/**'
       - 'site-id-map/site-id-map.js'
       - 'scripts-log/serverScriptLogger.js'
       - 'scripts-log/clientScript*.js'
@@ -11,7 +14,10 @@ on:
       - '.github/workflows/notification-checks.yml'
   push:
     paths:
-      - 'notification/**'
+      - 'sk/notification/**'
+      - 'sk/expiration/**'
+      - 'sk/group-validation/**'
+      - 'sk/events/**'
       - 'site-id-map/site-id-map.js'
       - 'scripts-log/serverScriptLogger.js'
       - 'scripts-log/clientScript*.js'
@@ -32,12 +38,14 @@ jobs:
         with:
           node-version: '22'
       - name: Check syntax
-        run: node --check notification/sk-realtime-notification.js
+        run: node --check sk/notification/realtime-notification.js
       - name: Run notification regression tests
-        run: node --test notification/test/realtime-notification.test.cjs
+        run: node --test sk/notification/test/realtime-notification.test.cjs
+      - name: Run expiration tests
+        run: node --test sk/expiration/expiration.test.cjs
       - name: Run script log regression tests
         run: node --test scripts-log/test/clientScriptRunner.test.js
       - name: Verify tests detect broken rule isolation
-        run: node notification/test/check-rule-scope-regression.cjs
+        run: node sk/notification/test/check-rule-scope-regression.cjs
       - name: Verify tests detect broken GM scope
-        run: node notification/test/check-target-scope-regression.cjs
+        run: node sk/notification/test/check-target-scope-regression.cjs

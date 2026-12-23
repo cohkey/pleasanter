@@ -1,5 +1,7 @@
 /*
  * 変更履歴
+ * 2026/12/23
+ * ・一覧イベントをeventsに移動し、所属チェックの読み込み時に同じイベントで実行
  * 2026/12/22
  * ・一覧の候補ログをCSに渡しコンソール出力を有効化
  * ・保存済みビューの除外判定を削除フラグに合わせる
@@ -19,13 +21,21 @@ function onWhenViewProcessing() {
         }
         if (context.HttpMethod !== 'GET' || context.Ajax) return;
         if (DELETE_ENABLED === true && view.Id !== 0) return;
-        runEvent(context, 'when-view-processing', [
+        const steps = [
             {
                 name: 'getExpirationCandidates',
                 label: '期限切れレコードの抽出',
                 action: getExpirationCandidates
             }
-        ], {
+        ];
+        if (typeof checkNotificationDepartmentsOnGrid === 'function') {
+            steps.push({
+                name: 'checkNotificationDepartmentsOnGrid',
+                label: '通知先ユーザの所属チェック',
+                action: checkNotificationDepartmentsOnGrid
+            });
+        }
+        runEvent(context, 'when-view-processing', steps, {
             logSiteId: SCRIPT_LOG_SITE_ID,
             deferToClient: true,
             enableConsoleLog: true

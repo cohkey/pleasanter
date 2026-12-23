@@ -1,7 +1,7 @@
 # 通知エンジン設計書・仕様書
 
 更新日：2026/12/02
-対象：`notification/sk-realtime-notification.js`、通知対象3区分・送信モード・本文の項目参照対応版
+対象：`sk/notification/realtime-notification.js`、通知対象3区分・送信モード・本文の項目参照対応版
 
 ## 1. 目的と対象範囲
 
