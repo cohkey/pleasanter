@@ -6,7 +6,8 @@ Pleasanterの登録先ごとに [スクリプト（CS）](Scripts/)、[サーバ
 
 | 登録先 | ファイル | 出力先 |
 | --- | --- | --- |
-| スクリプト | [group-validation-display.js](Scripts/group-validation-display.js) | 一覧 |
+| スクリプト | [group-validation-display.js](Scripts/group-validation/group-validation-display.js) | 一覧 |
+| スクリプト | [on-grid-load.js](Scripts/events/on-grid-load.js)（既存の page/grid） | 一覧 |
 | スタイル | [group-validation.css](Styles/group-validation.css) | 一覧 |
 
 | 機能 | サーバスクリプト | 実行条件 |
@@ -37,7 +38,7 @@ Pleasanterの登録先ごとに [スクリプト（CS）](Scripts/)、[サーバ
 ## 一覧の所属チェック
 
 1. SS「画面表示の前」で共通定数、サイトIDマップ、SSロガー、既存の `checkGMUser` と `storeTenshoDeptIds` の定義、通知本体、所属チェックを先に読み込む。既存の `event/before-display` を [before-display.js](ServerScripts/events/before-display.js) で差し替える。既存の2処理の後に一覧だけ所属チェックを呼び出す。二重登録や手動追記は不要。通知送信イベントは更新後だけに残す。
-2. 一覧のスクリプトに [表示用CS](Scripts/group-validation-display.js) を登録し、既存の `$p.events.on_grid_load` の先頭に `displayNotificationDepartmentsOnGrid();` を追加する。スタイルの一覧に [CSS](Styles/group-validation.css) を登録する。
+2. 一覧のスクリプトで既存のCS用定数・ロガー・runClientEventと [表示用CS](Scripts/group-validation/group-validation-display.js) を先に読み込む。既存の `page/grid` を [on-grid-load.js](Scripts/events/on-grid-load.js) で差し替える。表示処理は runClientEvent 内で実行するため、以前の直接呼び出しは外し、イベントを二重登録しない。スタイルの一覧に [CSS](Styles/group-validation.css) を登録する。
 3. ビュー処理時のイベントを同梱版に更新し、旧一覧チェックを外す。更新後も共通定数、通知本体、所属チェックをセットで反映する。
 
 通常の一覧GETで、閲覧できるメール通知設定の先頭100件をID順で取得する。101件目があれば確認未完了。ユーザ数にはこの上限を適用しない。直接アドレスは除外する。一般はログイン組織と設定のClassEの組織名を「_」で分割し、先頭2要素が一致する支社を確認する。NSCは支社で絞らない。支社不明時は一般に対象名を開示しない。
