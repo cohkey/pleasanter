@@ -1,6 +1,7 @@
 /*
  * 変更履歴
  * 2026/12/23
+ * ・共通設定を読み込み、ビュー処理では所属チェックを実行しないことを確認
  * ・一覧イベントの移動と任意の所属チェックの呼び出し順を検証
  * 2026/12/22
  * ・一覧のログ引き渡しとコンソール出力の既定値を検証
@@ -14,7 +15,8 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const vm = require('node:vm');
-const source = require('node:fs').readFileSync(__dirname + '/expiration-candidates.js', 'utf8');
+const config = require('node:fs').readFileSync(__dirname + '/../config/constants.js', 'utf8');
+const source = config.replace('SCRIPT_LOG_SITE_ID = 0', 'SCRIPT_LOG_SITE_ID = 2') + '\n' + require('node:fs').readFileSync(__dirname + '/expiration-candidates.js', 'utf8');
 
 for (const [today, value, unit, expected] of [
     ['2026-01-01', 1, 'day', '2025-12-31'],
@@ -178,7 +180,7 @@ test('処理途中の権限喪失・拒否・例外で中断し成功分だけ�
     }
 });
 
-test('一覧イベントは所属チェックを読み込んだ場合だけ期限処理の後に一度呼ぶ', () => {
+test('ビュー処理時には所属チェックが読み込まれていても期限処理のみ実行', () => {
     for (const enabled of [false, true]) {
         const calls = [];
         const ss = {
@@ -189,6 +191,6 @@ test('一覧イベントは所属チェックを読み込んだ場合だけ期�
         };
         if (enabled) ss.checkNotificationDepartmentsOnGrid = () => calls.push('validation');
         vm.runInNewContext(runner, ss);
-        assert.deepEqual(calls, enabled ? ['expiration', 'validation'] : ['expiration']);
+        assert.deepEqual(calls, ['expiration']);
     }
 });

@@ -1,6 +1,7 @@
 /*
  * 変更履歴
  * 2026/12/23
+ * ・所属チェックを画面表示の前に移し、ビュー処理時の二重実行を防止
  * ・一覧イベントをeventsに移動し、所属チェックの読み込み時に同じイベントで実行
  * 2026/12/22
  * ・一覧の候補ログをCSに渡しコンソール出力を有効化
@@ -28,13 +29,6 @@ function onWhenViewProcessing() {
                 action: getExpirationCandidates
             }
         ];
-        if (typeof checkNotificationDepartmentsOnGrid === 'function') {
-            steps.push({
-                name: 'checkNotificationDepartmentsOnGrid',
-                label: '通知先ユーザの所属チェック',
-                action: checkNotificationDepartmentsOnGrid
-            });
-        }
         runEvent(context, 'when-view-processing', steps, {
             logSiteId: SCRIPT_LOG_SITE_ID,
             deferToClient: true,
