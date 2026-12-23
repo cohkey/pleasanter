@@ -1,5 +1,7 @@
 /**
  * 変更履歴
+ * 2026/12/23
+ * ・通知先の所属判定と一覧チェックを検証
  * 2026/12/07
  * ・NOT_INの空欄指定と既存の比較値検証を確認
  * 2026/12/04
@@ -63,7 +65,8 @@ function fixture() {
         conditions: [{ ClassA: '10', ClassB: '1', ClassC: 'status', ClassD: 'TO', DescriptionB: '完了' }],
         targets: [{ ClassA: '10', ClassB: 'G1', ClassC: 'To', ClassD: 'ORGANIZATION' }],
         organizations: [{ ClassA: '001', ClassC: 'G1', DescriptionA: 'ORG1' }],
-        mail: [{ DescriptionB: 'ORG1', ClassZ: '["1"]', DescriptionA: 'test@example.invalid' }],
+        mail: [{ DescriptionB: 'ORG1', ClassE: '42', ClassZ: '["1"]', DescriptionA: 'test@example.invalid' }],
+        users: { 1: { DeptId: 42 } },
         sendEnabled: false,
         sendResult: true
     };
@@ -773,7 +776,7 @@ test('サービスグループ展開: 複数組織からToを作り、同じ組�
     input.model.ClassD = '216486';
     input.organizations = serviceGroupOrganizations;
     input.mail = [
-        { DescriptionB: 'SPECIAL_1', ClassZ: '["1"]', DescriptionA: 'one@example.invalid' },
+        { DescriptionB: 'SPECIAL_1', ClassE: '42', ClassZ: '["1"]', DescriptionA: 'one@example.invalid' },
         { DescriptionB: 'SHARED', ClassZ: '[]', DescriptionA: 'two@example.invalid' },
         { DescriptionB: 'NORMAL', ClassZ: '[]', DescriptionA: 'other-store@example.invalid' }
     ];
@@ -1399,7 +1402,7 @@ for(const [choices,kind,record,expected] of [
 ]) {
     test(`標準選択肢の表示名: ${choices}`,()=>{
         const input=bodyFixture();input.mainColumns.push({ColumnName:'ClassZ',LabelText:'宛先',ChoicesText:choices});
-        input.model.ClassZ='7';input[kind]={'7':record};input.rules[0].DescriptionC='[宛先]';
+        input.model.ClassZ='7';input[kind]={...input[kind],'7':record};input.rules[0].DescriptionC='[宛先]';
         assert.equal(bodyText(execute(source,input)),expected);
         input.model.ClassZ=0;
         assert.equal(bodyText(execute(source,input)),'');
@@ -1607,13 +1610,14 @@ for (const [name, configure, level, expected] of [
 function fixedGroupFixture() {
     const input = fixture();
     input.targets[0] = { ClassA: '10', ClassB: '1014797', ClassC: 'To', ClassD: 'FIXED_ORGANIZATION', ClassE: 'equipment' };
+    for (let id = 2; id <= 7; id++) input.users[id] = { DeptId: 42 };
     input.mailColumns = [{ ColumnName: 'ClassJ', LabelText: 'グループ名' }];
     input.mail = [
-        { DescriptionB: '1014797', ClassJ: 'equipment', ClassZ: '["1","2"]', DescriptionA: 'a@example.invalid' },
-        { DescriptionB: '1014797', ClassJ: 'construction', ClassZ: '["3","4"]' },
-        { DescriptionB: '1014797', ClassJ: 'equipment-old', ClassZ: '["5"]' },
-        { DescriptionB: '1015247', ClassJ: 'equipment', ClassZ: '["6"]' },
-        { DescriptionB: '1014797', ClassZ: '["7"]' }
+        { DescriptionB: '1014797', ClassJ: 'equipment', ClassE: '42', ClassZ: '["1","2"]', DescriptionA: 'a@example.invalid' },
+        { DescriptionB: '1014797', ClassJ: 'construction', ClassE: '42', ClassZ: '["3","4"]' },
+        { DescriptionB: '1014797', ClassJ: 'equipment-old', ClassE: '42', ClassZ: '["5"]' },
+        { DescriptionB: '1015247', ClassJ: 'equipment', ClassE: '42', ClassZ: '["6"]' },
+        { DescriptionB: '1014797', ClassE: '42', ClassZ: '["7"]' }
     ];
     return input;
 }
@@ -1809,4 +1813,81 @@ test('送信結果不明のルールは再送せず、前の成功結果を保�
     assert.match(log, /通知ID: N11.*送信結果: 不明/);
     assert.match(log, /未完了1件/);
     assert.match(log, /後続処理の記録/);
+});
+
+for (const addressType of ['To', 'Cc', 'Bcc']) {
+    test(`${addressType}の所属不一致で同じ通知の全宛先を中止し後続業務は継続`, () => {
+        const input = fixture();
+        input.sendEnabled = true;
+        input.useServerLogger = true;
+        input.targets.push({ ...input.targets[0], ClassB: 'G2', ClassC: addressType });
+        input.organizations.push({ ClassA: '001', ClassC: 'G2', DescriptionA: 'ORG2' });
+        input.mail.push({ ResultId: 35, DescriptionB: 'ORG2', ClassE: '43', ClassZ: '["1"]' });
+        const result = execute(source, input);
+        assert.equal(result.thrown, undefined);
+        assert.deepEqual(displayedMessages(result), [['通知先ユーザの所属がメール通知設定の「組織」と一致しません。メール通知設定を確認してください。', 'alert-error']]);
+        assert.ok(!result.events.some(([type]) => ['send','newNotification'].includes(type)));
+        const log = result.events.find(([type]) => type === 'saveLog')[1];
+        assert.equal(log.level, 'error');
+        assert.match(log.detail, /所属不一致 メール通知設定ID=35/);
+        assert.match(log.detail, /後続処理の記録/);
+    });
+}
+
+test('固定組織は選択グループのみ照合しTESTでも不一致を表示', () => {
+    const input = fixedGroupFixture();
+    input.users[3].DeptId = 99;
+    assert.equal(execute(source, input).error, undefined);
+    input.users[2].DeptId = 99;
+    assert.match(displayedMessages(execute(source, input))[0][0], /所属がメール通知設定/);
+});
+
+test('設定組織が空、ユーザ未取得、所属なしなら送信しない', () => {
+    for (const configure of [f => delete f.mail[0].ClassE, f => delete f.users[1], f => f.users[1].DeptId = 0]) {
+        const input = fixture();
+        input.sendEnabled = true;
+        configure(input);
+        const result = execute(source, input);
+        assert.equal(displayedMessages(result)[0][1], 'alert-error');
+        assert.ok(!result.events.some(([type]) => type === 'send'));
+    }
+});
+
+test('直接アドレスだけなら組織未設定でもユーザ照合せず送信', () => {
+    const input = fixture();
+    input.sendEnabled = true;
+    delete input.mail[0].ClassE;
+    delete input.mail[0].ClassZ;
+    const result = execute(source, input);
+    assert.equal(result.events.filter(([type]) => type === 'send').length, 1);
+    assert.ok(!result.events.some(([type]) => type === 'user'));
+});
+
+test('任意の一覧チェックは通常GETのみ。送信や更新なしで最初の不一致を表示し上限を守る', () => {
+    const messages = [];
+    let calls = 0;
+    const row = fixture().mail[0];
+    const sandbox = {
+        context: { Controller:'items', Action:'index', HttpMethod:'GET', SiteId:310910, Id:310910,
+            AddMessage: (...args) => messages.push(args) },
+        items: { Get: () => [row] },
+        users: { Get() { calls++; return {DeptId:42}; } }
+    };
+    createNotificationContext(sandbox);
+    vm.runInContext(source, sandbox);
+    sandbox.context.Ajax = true;
+    sandbox.checkNotificationDepartmentsOnGrid();
+    assert.equal(calls, 0);
+    sandbox.context.Ajax = false;
+    sandbox.checkNotificationDepartmentsOnGrid();
+    assert.equal(calls, 1);
+    assert.equal(messages.length, 0);
+    row.ClassE = '43';
+    sandbox.checkNotificationDepartmentsOnGrid();
+    assert.match(messages[0][0], /所属がメール通知設定/);
+    row.ClassE = '42';
+    row.ClassZ = JSON.stringify(Array(101).fill('1'));
+    sandbox.checkNotificationDepartmentsOnGrid();
+    assert.equal(calls, 102);
+    assert.equal(messages[1][1], 'alert-warning');
 });
