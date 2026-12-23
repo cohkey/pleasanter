@@ -52,7 +52,7 @@
 
 ## デバッグ設定
 
-モジュール先頭の設定を切り替える。送信を切り替える`NOTIFICATION_TEST_MODE`とは独立している。旧SEND_ENABLEDは廃止。[送信モード](SEND-MODES.md)を参照。
+共通定数（sk/config/constants.js）の設定を切り替える。送信を切り替える`NOTIFICATION_TEST_MODE`とは独立している。旧SEND_ENABLEDは廃止。[送信モード](SEND-MODES.md)を参照。
 
 ```js
 const NOTIFICATION_DEBUG = false; // 通常運用

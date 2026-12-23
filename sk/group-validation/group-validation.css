@@ -1,0 +1,43 @@
+/*
+ * 変更履歴
+ * 2026/12/23
+ * ・一覧の所属チェックと組織リンクの表示を調整
+ */
+#mado-department-check {
+    clear: both;
+    padding: 6px 10px;
+    margin-bottom: 6px;
+    border: 1px solid #ccc;
+    background: #fff;
+    color: #284c40;
+}
+#mado-department-check[data-status="error"] {
+    color: #982c23;
+    background: #fff4f2;
+}
+#mado-department-check[data-status="warning"] {
+    color: #795211;
+    background: #fff9e8;
+}
+#mado-department-check button {
+    margin-left: 10px;
+    padding: 3px 12px;
+    cursor: pointer;
+}
+#mado-department-check dialog {
+    margin: auto;
+    padding: 20px;
+    max-height: 70vh;
+    max-width: 85vw;
+    overflow: auto;
+    border: 1px solid #ccc;
+}
+#mado-department-check dialog::backdrop {
+    background: rgba(0, 0, 0, 0.35);
+}
+#mado-department-check li {
+    margin: 10px 0;
+}
+#mado-department-check a {
+    text-decoration: underline;
+}
