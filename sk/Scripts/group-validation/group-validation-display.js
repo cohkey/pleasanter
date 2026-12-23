@@ -1,6 +1,7 @@
 /*
  * 変更履歴
  * 2026/12/23
+ * ・所属チェックが正常なら前回の警告を消し、表示欄を設けない
  * ・一覧の案内を簡潔にし、詳細には組織名のみを表示
  * ・所属の問題と確認未完了を区別し、組織別の設定への案内を追加
  * ・一覧の集計下に所属チェック結果とメール通知設定へのリンクを表示
@@ -9,11 +10,7 @@
 function displayNotificationDepartmentsOnGrid() {
     const container = document.getElementById('ViewModeContainer');
     if (!container) return;
-    const panel = document.getElementById('mado-department-check') || document.createElement('div');
-    panel.id = 'mado-department-check';
-    panel.setAttribute('role', 'status');
-    panel.replaceChildren();
-    container.before(panel);
+    document.getElementById('mado-department-check')?.remove();
 
     let result;
     try {
@@ -27,16 +24,20 @@ function displayNotificationDepartmentsOnGrid() {
         Number.isSafeInteger(record?.id) && record.id > 0 && typeof record.name === 'string') : [];
     const incomplete = !valid || result.incomplete || records.length !== result.records.length;
     const count = records.length;
-    panel.dataset.status = count ? 'error' : incomplete ? 'warning' : 'ok';
+    if (!count && !incomplete) return;
+
+    const panel = document.createElement('div');
+    panel.id = 'mado-department-check';
+    panel.setAttribute('role', 'status');
+    panel.dataset.status = count ? 'error' : 'warning';
+    container.before(panel);
 
     const message = document.createElement('div');
     const title = document.createElement('strong');
     message.append(title);
     panel.append(message);
     if (!count) {
-        title.textContent = incomplete
-            ? '通知先ユーザの所属を確認できませんでした。'
-            : '通知先ユーザの所属に問題はありません。';
+        title.textContent = '通知先ユーザの所属を確認できませんでした。';
         return;
     }
 
