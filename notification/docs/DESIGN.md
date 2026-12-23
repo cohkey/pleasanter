@@ -106,7 +106,7 @@ erDiagram
 | 通知対象 | 843620 | ClassA：親ルールのResultId、ClassB：グループ、ClassC：To / Cc / Bcc、ClassD：対象区分 |
 | 組織 | 846822 | ClassA：店所コード、ClassC：グループ、DescriptionA：組織コード |
 | 店所・GM対応表 | 727689 | ClassA：店所内部ID、ClassC：グリサ／客サ、NumA：GroupId、DescriptionA：GMコード、ClassD：GM名 |
-| メール通知設定 | 809267 | DescriptionB：組織コード、ClassZ：ユーザIDのJSON配列、DescriptionA：直接メールアドレス |
+| メール通知設定 | 809267 | DescriptionB：組織コード、ClassE：所属照合用の組織ID、ClassZ：ユーザIDのJSON配列、DescriptionA：直接メールアドレス |
 
 **表示用通知IDのN001ではなく、内部のResultIdで親子を関連付ける。** 例えばN001のResultIdが846996なら条件のClassAは846996となる。店所もマスター参照の分類なら、表示001と保存されたレコードIDを区別し、対象レコードのClassDと組織表のClassAの内部値をそのまま照合する。
 
