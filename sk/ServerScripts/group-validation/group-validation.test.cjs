@@ -1,5 +1,7 @@
 /*
  * 変更履歴
+ * 2026/12/24
+ * ・全支社表示の個別許可、組織単位の許可、未設定時の範囲を検証
  * 2026/12/23
  * ・ユーザの所属取得不可と不一致を区別して検証
  * ・支社別の表示範囲と通知設定の取得上限を検証
@@ -22,10 +24,13 @@ const settings = [
     { ResultId: 82, ClassE: '3', ClassZ: '[13]' },
     { ResultId: 83, DescriptionA: 'example@example.invalid' }
 ];
-function run(rows = settings, context = {}, code = 'ALL') {
+function run(rows = settings, context = {}, deptCodes = [], userIds = []) {
     const logs = [], calls = [];
     let result;
-    vm.runInNewContext(source.replace("NSC_DEPT_CODE = ''", 'NSC_DEPT_CODE = ' + JSON.stringify(code)) + '\ncheckNotificationDepartmentsOnGrid(logger)', {
+    const configured = source
+        .replace('GROUP_CHECK_ALL_DEPT_CODES = []', 'GROUP_CHECK_ALL_DEPT_CODES = ' + JSON.stringify(deptCodes))
+        .replace('GROUP_CHECK_ALL_USER_IDS = []', 'GROUP_CHECK_ALL_USER_IDS = ' + JSON.stringify(userIds));
+    vm.runInNewContext(configured + '\ncheckNotificationDepartmentsOnGrid(logger)', {
         context: { Controller: 'items', Action: 'index', HttpMethod: 'GET', SiteId: 5, Id: 5, DeptId: 1, ...context },
         getSiteIdMap: () => ({ notifyRecipients: 42 }),
         depts: { Get: id => departments[id] },
@@ -54,10 +59,19 @@ test('一般は自支社のみ。個人名はログだけで設定単位に表�
     assert.match(logs.join(), /test-user-11/);
     assert.doesNotMatch(logs.join(), /test-user-13/);
 });
-test('NSCだけが全支社を確認。判定不能なら組織を返さない', () => {
-    assert.deepEqual(run(settings, { DeptId: 4 }).result.records.map(r => r.id), [81, 82]);
-    assert.deepEqual(run(settings, { DeptId: 4 }, '').result, { incomplete: true, records: [] });
-    assert.deepEqual(run(settings, { DeptId: 9 }).calls, []);
+test('組織コードのいずれかに一致すると他支社も表示する', () => {
+    const { result } = run(settings, { DeptId: 4, UserId: 7 }, ['OTHER', 'ALL'], [8]);
+    assert.deepEqual(result.records.map(r => r.id), [81, 82]);
+});
+test('個別許可は同じ支社の別ユーザに波及しない', () => {
+    const check = UserId => run(settings, { UserId }, ['OTHER'], [7, 8]).calls;
+    assert.deepEqual(check('8'), [11, 12, 13]);
+    assert.deepEqual(check(9), [11, 12]);
+});
+test('支社不明でも個別許可は有効。空のコードや無効なIDでは許可しない', () => {
+    assert.deepEqual(run(settings, { DeptId: 9, UserId: 7 }, [], [7]).calls, [11, 12, 13]);
+    assert.deepEqual(run(settings, { DeptId: 4 }).result, { incomplete: true, records: [] });
+    assert.deepEqual(run(settings, { DeptId: 9, UserId: 0 }, [''], [0]).calls, []);
 });
 test('100件は完了、101件は未完了。ユーザ取得を共有', () => {
     const rows = Array.from({ length: 101 }, (_, i) => ({ ResultId: i+1, ClassE: 1, ClassZ: '[11]' }));
