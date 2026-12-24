@@ -1,5 +1,7 @@
 /**
  * 変更履歴
+ * 2026/12/24
+ * ・一覧の全支社表示をログインユーザのIDまたは所属組織コードで判定
  * 2026/12/23
  * ・一覧に所属不一致と確認不能の区別を渡す
  * ・一覧用の所属判定を支社別に行い、組織名と設定IDだけを画面へ渡す
@@ -50,11 +52,15 @@ function checkNotificationDepartmentsOnGrid(logger) {
     }
 
     try {
-        const mine = department(context.DeptId);
-        const nsc = typeof NSC_DEPT_CODE === "string" && NSC_DEPT_CODE.trim() !== "" &&
-            String(mine?.DeptCode ?? "").trim() === NSC_DEPT_CODE.trim();
+        const loginUserId = Number(context.UserId);
+        const allowedUser = Number.isSafeInteger(loginUserId) && loginUserId > 0 &&
+            Array.isArray(GROUP_CHECK_ALL_USER_IDS) && GROUP_CHECK_ALL_USER_IDS.includes(loginUserId);
+        const mine = allowedUser ? null : department(context.DeptId);
+        const deptCode = String(mine?.DeptCode ?? "").trim();
+        const allBranches = allowedUser || (deptCode !== "" &&
+            Array.isArray(GROUP_CHECK_ALL_DEPT_CODES) && GROUP_CHECK_ALL_DEPT_CODES.includes(deptCode));
         const branch = notificationBranchKey(mine?.DeptName);
-        if (!nsc && !branch) throw new Error("ログインユーザの支社を特定できません");
+        if (!allBranches && !branch) throw new Error("ログインユーザの支社を特定できません");
 
         const siteId = getNotificationSiteId("notifyRecipients");
         const limit = 100;
@@ -85,11 +91,11 @@ function checkNotificationDepartmentsOnGrid(logger) {
                 const expected = row[MAIL_SETTING_FIELDS.departmentId];
                 const name = String(department(expected)?.DeptName ?? "").trim();
                 const key = notificationBranchKey(name);
-                if (!nsc && !key) {
+                if (!allBranches && !key) {
                     result.incomplete = true;
                     continue;
                 }
-                if (!nsc && key !== branch) continue;
+                if (!allBranches && key !== branch) continue;
                 let invalid = false;
                 try {
                     const ids = parseNotificationUsers(raw);
