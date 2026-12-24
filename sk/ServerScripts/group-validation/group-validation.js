@@ -1,6 +1,7 @@
 /**
  * 変更履歴
  * 2026/12/24
+ * ・全支社の所属エラーを記録し、一覧に渡す結果だけを支社で絞り込む
  * ・一覧の全支社表示をログインユーザのIDまたは所属組織コードで判定
  * 2026/12/23
  * ・一覧に所属不一致と確認不能の区別を渡す
@@ -60,7 +61,10 @@ function checkNotificationDepartmentsOnGrid(logger) {
         const allBranches = allowedUser || (deptCode !== "" &&
             Array.isArray(GROUP_CHECK_ALL_DEPT_CODES) && GROUP_CHECK_ALL_DEPT_CODES.includes(deptCode));
         const branch = notificationBranchKey(mine?.DeptName);
-        if (!allBranches && !branch) throw new Error("ログインユーザの支社を特定できません");
+        if (!allBranches && !branch) {
+            result.incomplete = true;
+            logNotificationResult(logger, "error", "ログインユーザの支社を特定できません");
+        }
 
         const siteId = getNotificationSiteId("notifyRecipients");
         const limit = 100;
@@ -91,11 +95,9 @@ function checkNotificationDepartmentsOnGrid(logger) {
                 const expected = row[MAIL_SETTING_FIELDS.departmentId];
                 const name = String(department(expected)?.DeptName ?? "").trim();
                 const key = notificationBranchKey(name);
-                if (!allBranches && !key) {
-                    result.incomplete = true;
-                    continue;
-                }
-                if (!allBranches && key !== branch) continue;
+                // 支社の制限は画面表示だけに適用し、照合とログ出力は全支社で行う。
+                const visible = allBranches || (branch !== "" && key === branch);
+                if (!allBranches && !key) result.incomplete = true;
                 let invalid = false;
                 try {
                     const ids = parseNotificationUsers(raw);
@@ -106,16 +108,16 @@ function checkNotificationDepartmentsOnGrid(logger) {
                         } catch (error) {
                             if (!(error instanceof NotificationConfigurationError)) throw error;
                             invalid = true;
-                            if (error.departmentMismatch) result.hasMismatch = true;
+                            if (visible && error.departmentMismatch) result.hasMismatch = true;
                             const userName = userCache.get(userId)?.Name ?? "";
                             logNotificationResult(logger, "error", `一覧の所属チェック: ${error.message} 氏名=${userName}`);
                         }
                     }
                 } catch (error) {
-                    result.incomplete = true;
+                    if (visible) result.incomplete = true;
                     logNotificationResult(logger, "error", `メール通知設定ID=${id} 照合失敗: ${error?.message || error}`);
                 }
-                if (invalid) result.records.push({ id, name: name || "組織未設定" });
+                if (visible && invalid) result.records.push({ id, name: name || "組織未設定" });
             }
         }
     } catch (error) {
